@@ -6,6 +6,16 @@ A free, open-source **language tutor** for your phone. It talks with you, rememb
 
 You bring your own AI key. The app has **no servers, no accounts, no ads and no tracking**: your chats and progress never leave your phone, except for the messages sent to the AI provider *you* choose.
 
+## Download
+
+**[Download the Android app (v0.1.0)](https://github.com/Jofra-Dev/preceptora-app/releases/tag/v0.1.0)**: get `preceptora-0.1.0.apk` from the *Assets* list.
+
+1. Open the link on your phone and download the APK.
+2. Open the file. If Android asks, allow installs from this source (Settings, "Install unknown apps").
+3. Open Preceptora, choose your languages and connect an AI (sign in with ChatGPT or OpenRouter, or paste an API key).
+
+This is a debug-signed build for testing; a Google Play version is planned. Prefer to build it yourself? See [Android](#android).
+
 ## Watch the 75-second film
 
 **[docs/media/preceptora-launch.mp4](docs/media/preceptora-launch.mp4)** shows the whole app in action: connecting an AI, the level quiz, memory and progress, dictation, pronunciation and a role-play conversation. (On GitHub, click the file and press play.)
@@ -77,7 +87,7 @@ See [PRIVACY.md](PRIVACY.md). In short: everything is stored on the device; the 
 
 ## Status
 
-Early release (v0.1.0), built for Android with Capacitor. A Google Play listing is planned. Until then, build the APK yourself (above). The ChatGPT sign-in still needs testing with more real accounts: please open an issue if it fails for you.
+Early release (v0.1.0), built for Android with Capacitor. A Google Play listing is planned. Until then, install the APK from [Releases](https://github.com/Jofra-Dev/preceptora-app/releases) or build it yourself (above). The ChatGPT sign-in still needs testing with more real accounts: please open an issue if it fails for you.
 
 ## Contributing
 
