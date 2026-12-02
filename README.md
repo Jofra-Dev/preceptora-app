@@ -1,2 +1,88 @@
-# preceptora-app
+# Preceptora
 
+<p align="center"><img src="assets/icon-only.png" width="120" alt="Preceptora logo"></p>
+
+A free, open-source **language tutor** for your phone. It talks with you, remembers what you know and what is hard for you, and brings things back for review **at the right time**: a topic you still struggle with is never pushed away.
+
+You bring your own AI key. The app has **no servers, no accounts, no ads and no tracking**: your chats and progress never leave your phone, except for the messages sent to the AI provider *you* choose.
+
+## Watch the 75-second film
+
+**[docs/media/preceptora-launch.mp4](docs/media/preceptora-launch.mp4)** shows the whole app in action: connecting an AI, the level quiz, memory and progress, dictation, pronunciation and a role-play conversation. (On GitHub, click the file and press play.)
+
+## What it does
+
+- **Learning memory**: every topic you study is saved with a level, strengths and difficulties. The tutor reads it before each reply and builds exercises from it.
+- **Spaced repetition that respects difficulty**: a topic you still struggle with is reviewed daily, a lapse brings it back the same day, and only consistent success spaces it out (up to 120 days).
+- **Initial assessment** at the start of every new chat, adapted to what the memory says you already know.
+- **Interactive exercises inside the chat**
+  - *Quizzes*: tap to answer, instant grading and explanations.
+  - *Writing*: translate / write / explain / fix. The tutor grades by **intended meaning**, not only exact form.
+  - *Dictation*: sentences are spoken by a different voice each, you type what you hear; word-by-word colour diff (typos, accents, missing words).
+  - *Pronunciation*: listen, record yourself, see which words were recognised, missing or unclear.
+  - *Conversation sessions*: the tutor stays in character and speaks only the target language. No hints, no help, no off-topic answers until you end the session; then terms and corrections are explained.
+- **Any language**: 16 languages to learn, explanations in the language you choose. App UI in English and Portuguese (Brazil).
+- **Bring your own AI**: OpenRouter, OpenAI, Anthropic (Claude), Google Gemini, Groq, DeepSeek, OpenCode, or any OpenAI-compatible server (Ollama, LM Studio...). Keys live in the Android secure vault.
+
+## Signing in with your accounts
+
+| Provider | How you connect | Status |
+|---|---|---|
+| OpenRouter | **Sign in with OpenRouter** (OAuth PKCE, no server) or paste a key. Reaches Claude, GPT, Gemini and many more, pay per use. | Implemented |
+| OpenAI, Anthropic, Gemini, Groq, DeepSeek, own server | Paste an API key | Implemented |
+| ChatGPT plan ("Sign in with ChatGPT") | OpenAI's official open-source plan-usage flow (OAuth + PKCE, uses your Plus/Pro allowance, no API key). A tiny native listener on `127.0.0.1` receives the redirect. | Implemented (Android app only). Needs a real-account test. |
+| Claude Free/Pro/Max login | **Not supported on purpose.** Anthropic's terms allow those tokens only in Claude Code and claude.ai; use an API key (directly or through OpenRouter). | Won't do |
+
+## Run it
+
+```bash
+npm install
+npm run dev            # http://localhost:5173 (browser preview)
+node scripts/mock-llm.mjs   # optional: a fake AI on :8787 so you can try everything without a key
+npm test               # tests: spaced repetition, grading, providers, agent loop, backup privacy
+npm run typecheck
+```
+
+In the preview, choose provider **Other (OpenAI-compatible)**, address `http://127.0.0.1:8787/v1`, no key.
+
+### Android
+
+Requirements: JDK 21, Android SDK (API 35+), Node 20+.
+
+```bash
+npm run build && npx cap sync android
+cd android && ./gradlew assembleDebug        # android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Release builds and Play Store publishing: see [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
+
+## How it works
+
+```
+src/
+  learning/   memory, spaced repetition, grading, exercises (pure TypeScript, fully tested)
+  agent/      tutor prompt, tools the model can call, the agent loop
+  llm/        OpenAI-compatible and Anthropic adapters (streaming + tool calling)
+  voice/      device text-to-speech and speech recognition
+  core/       local database (IndexedDB), settings, secure key storage, backup
+  ui/         screens and the interactive exercise cards
+```
+
+The tutor is an LLM with tools (`learn_quiz`, `learn_record`, `learn_dictation`...). The *app* does the grading and the scheduling, so the numbers are deterministic and the model only decides what to teach next.
+
+## Privacy
+
+See [PRIVACY.md](PRIVACY.md). In short: everything is stored on the device; the only network traffic is to the AI provider you configured.
+
+## Status
+
+Early release (v0.1.0), built for Android with Capacitor. A Google Play listing is planned. Until then, build the APK yourself (above). The ChatGPT sign-in still needs testing with more real accounts: please open an issue if it fails for you.
+
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
