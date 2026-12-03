@@ -175,6 +175,10 @@ a { color: var(--accent); }
 .lx-opt { display: flex; align-items: center; gap: 11px; text-align: left; width: 100%; padding: 11px 12px; min-height: 48px; border-radius: 14px; background: rgba(255, 236, 220, .05); border: 1px solid rgba(255, 236, 220, .09); font-size: 15px; transition: background .15s, border-color .15s, transform .1s; }
 .lx-opt:active:not(:disabled) { transform: scale(.985); background: rgba(255, 236, 220, .09); }
 .lx-opt .lx-ot { flex: 1; }
+.lx-conf { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lx-conf-l { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
+.lx-chip { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); background: rgba(255, 236, 220, .05); border: 1px solid rgba(255, 236, 220, .09); }
+.lx-chip.on { color: var(--text); border-color: rgba(240, 122, 58, .75); background: rgba(240, 122, 58, .16); }
 .lx-opt.sel { border-color: rgba(240, 122, 58, .75); background: rgba(240, 122, 58, .14); }
 .lx-opt.right { border-color: rgba(95, 211, 154, .65); background: rgba(95, 211, 154, .12); color: #b5f0d3; }
 .lx-opt.wrong { border-color: rgba(240, 106, 95, .65); background: rgba(240, 106, 95, .12); color: #ffb1a8; }

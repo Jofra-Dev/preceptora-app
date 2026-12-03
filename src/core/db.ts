@@ -95,6 +95,9 @@ export async function getExercise(id: string): Promise<Exercise | undefined> {
 export async function putExercise(e: Exercise): Promise<void> {
   await (await getDb()).put('exercises', e)
 }
+export async function exercisesByChat(chatId: string): Promise<Exercise[]> {
+  return (await getDb()).getAllFromIndex('exercises', 'chatId', chatId)
+}
 export async function getSession(chatId: string): Promise<Session> {
   return ((await (await getDb()).get('sessions', chatId)) as Session | undefined) ?? { chatId, assessed: false, conversation: null, touched: 0 }
 }

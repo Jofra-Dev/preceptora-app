@@ -23,8 +23,9 @@ This is a debug-signed build for testing; a Google Play version is planned. Pref
 ## What it does
 
 - **Learning memory**: every topic you study is saved with a level, strengths and difficulties. The tutor reads it before each reply and builds exercises from it.
-- **Spaced repetition that respects difficulty**: a topic you still struggle with is reviewed daily, a lapse brings it back the same day, and only consistent success spaces it out (up to 120 days).
-- **Initial assessment** at the start of every new chat, adapted to what the memory says you already know.
+- **Spaced repetition on a real memory model (FSRS-6)**: each topic has a stability and a difficulty, so a review lands when you are about to forget, not on a fixed ladder. A topic you still struggle with is never spaced out, a lapse brings it back the same day, and the app **calibrates itself to you** (if you forget more than the model predicts, intervals shrink). Intervals are capped at 120 days and can never jump past 2.5x what you have already proven you remember.
+- **Initial assessment** at the start of every new chat, adapted to what the memory says you already know. It searches for your edge like a binary search instead of climbing from the basics.
+- **Study methods built in** (see [How it studies](#how-it-studies-with-you)): confidence ratings that catch misconceptions, an interleaved practice plan, retesting of every miss, and a one-step-at-a-time teaching style.
 - **Interactive exercises inside the chat**
   - *Quizzes*: tap to answer, instant grading and explanations.
   - *Writing*: translate / write / explain / fix. The tutor grades by **intended meaning**, not only exact form.
@@ -33,6 +34,21 @@ This is a debug-signed build for testing; a Google Play version is planned. Pref
   - *Conversation sessions*: the tutor stays in character and speaks only the target language. No hints, no help, no off-topic answers until you end the session; then terms and corrections are explained.
 - **Any language**: 16 languages to learn, explanations in the language you choose. App UI in English and Portuguese (Brazil).
 - **Bring your own AI**: OpenRouter, OpenAI, Anthropic (Claude), Google Gemini, Groq, DeepSeek, OpenCode, or any OpenAI-compatible server (Ollama, LM Studio...). Keys live in the Android secure vault.
+
+## How it studies with you
+
+These are tested in code (`npm test`), not only written in a prompt:
+
+| Method | What the app does | Why |
+|---|---|---|
+| **Confidence rating** | Under each quiz question you can say *Guess / I think so / Sure*. | A confident miss is a **misconception**: it counts as a lapse, comes back today and is saved as a difficulty. A correct guess is **fragile** and cannot lengthen the interval. |
+| **Interleaved practice plan** | The tutor gets an ordered plan (weakest first, never the same topic twice in a row). | Switching topics forces you to retrieve the idea instead of re-reading it. |
+| **Recall → discrimination → composition** | Each topic tracks which layer you have shown recently; the next exercise trains the cheapest layer you have not. | You cannot tell two ideas apart if you cannot recall them, and you cannot combine what you cannot tell apart. |
+| **~85% difficulty band** | Difficulty (1 to 5) rises after clean successes and drops after a miss. | Learning comes from retrieval that succeeds with effort. |
+| **Retest before ending** | Every miss comes back, with new sentences, until a later hit. | A miss that is never retested is a gap that stays. |
+| **Teach one step, check, repair** | The tutor teaches one reasoning step at a time, checks it, starts from foundations and explains why a rule exists. | Errors surface where they happen, and rules that feel discovered stick. |
+
+The scheduler was compared with the previous heuristic in a 180-day simulation of a virtual learner (24 topics, 8 random seeds; `src/learning/simulation.test.ts`). With the same learner recalling about 94% in both cases, the FSRS version needed **about 8% fewer reviews** (309 vs 335), and its calibration is what keeps it honest: without calibration, the default FSRS parameters let the simulated learner forget noticeably more. This is a model of a learner, not a study of real people; treat it as a regression test for the scheduler, not as proof of results.
 
 ## Signing in with your accounts
 
@@ -49,7 +65,7 @@ This is a debug-signed build for testing; a Google Play version is planned. Pref
 npm install
 npm run dev            # http://localhost:5173 (browser preview)
 node scripts/mock-llm.mjs   # optional: a fake AI on :8787 so you can try everything without a key
-npm test               # tests: spaced repetition, grading, providers, agent loop, backup privacy
+npm test               # tests (scheduler, simulation, study methods): spaced repetition, grading, providers, agent loop, backup privacy
 npm run typecheck
 ```
 

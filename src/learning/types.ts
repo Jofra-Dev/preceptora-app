@@ -11,13 +11,18 @@ export interface ReviewEntry {
 
 export interface Srs {
   interval: number // dias ate a proxima revisao (0 = hoje)
-  ease: number
+  ease: number // legado (antes do FSRS); mantido para migrar dados antigos
+  mem?: { s: number; d: number } // estado FSRS: estabilidade (dias) e dificuldade (1 a 10)
   due: string // AAAA-MM-DD, data local
   reviews: number
   lapses: number
   last: string | null
   history: ReviewEntry[]
 }
+
+/** Camadas de pratica, da mais barata para a mais cara: lembrar -> distinguir -> compor. */
+export const MODES = ['recall', 'discrimination', 'composition'] as const
+export type Mode = (typeof MODES)[number]
 
 export interface Topic {
   id: string
@@ -30,9 +35,19 @@ export interface Topic {
   created: number
   updated: number
   srs: Srs
+  modes?: Partial<Record<Mode, string>> // data (AAAA-MM-DD) da ultima vez que cada camada foi demonstrada
+  difficultyLevel?: number // 1 a 5: dificuldade atual da pratica neste assunto
+}
+
+/** Calibracao do modelo de memoria ao proprio aprendiz: falhas observadas x falhas previstas (ambas com decaimento). */
+export interface Calibration {
+  obs: number // soma (com decaimento) das falhas que realmente aconteceram nas revisoes
+  pred: number // soma (com decaimento) das falhas que o modelo previu
+  n: number // revisoes consideradas
 }
 
 export interface Profile {
+  calib?: Calibration
   level: string
   goal: string
   strengths: string[]
@@ -79,6 +94,7 @@ export interface ExerciseBase {
   skill: Skill
   purpose: Purpose
   created: number
+  mode?: Mode // camada de pratica que o exercicio treina
   result: ExerciseResult | null
 }
 export interface McqExercise extends ExerciseBase {
@@ -114,6 +130,7 @@ export interface ExerciseResult {
   right?: number
   total?: number
   items?: unknown[]
+  calibration?: { confidentMisses: number; fragile: number; answered: number; avgConfidence: number | null; accuracy: number }
   // written
   answers?: string[]
 }

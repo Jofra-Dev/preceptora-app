@@ -42,12 +42,12 @@ describe('revisao espacada', () => {
     expect(days(t)).toBeLessThanOrEqual(1)
   })
 
-  it('nota media nao aumenta o intervalo', async () => {
+  it('nota "dificil" (0.6 a 0.75) nao aumenta o intervalo', async () => {
     let t = await L.record('Email phrases', 'writing', 1)
     for (let i = 0; i < 3; i++) t = await L.record('Email phrases', undefined, 1)
     const before = t.srs.interval
-    t = await L.record('Email phrases', undefined, 0.8)
-    expect(t.srs.interval).toBeLessThanOrEqual(Math.min(before, 3))
+    t = await L.record('Email phrases', undefined, 0.72)
+    expect(t.srs.interval).toBeLessThanOrEqual(before)
   })
 
   it('vencidas: dificuldades primeiro', async () => {

@@ -2,9 +2,12 @@
 
 import * as db from '../core/db.ts'
 import { align, words } from './align.ts'
+import { markMode, nextDifficulty, pendingRetests, pickTargets, planText } from './practice.ts'
 import { applyReview, dueTopics, localDate, mergeList, newTopic, skillOf, struggling, topicKey } from './srs.ts'
+import type { ReviewOpts } from './srs.ts'
+import { MODES } from './types.ts'
 import type {
-  AlignOp, Conversation, DictationExercise, Exercise, ExerciseKind, McqExercise, McqItem, Profile, Purpose, PronAttempt,
+  AlignOp, Conversation, DictationExercise, Exercise, ExerciseKind, McqExercise, McqItem, Mode, Profile, Purpose, PronAttempt,
   PronunciationExercise, Session, Skill, Topic, WrittenExercise,
 } from './types.ts'
 
@@ -33,6 +36,19 @@ async function topicFor(name: string, skill?: Skill | null, create = true): Prom
   return t
 }
 
+/**
+ * Aplica uma nota ao assunto: FSRS (com a calibracao do aprendiz, guardada no perfil), camada de pratica demonstrada e
+ * dificuldade da proxima demanda. Todo caminho que reagenda um assunto passa por aqui.
+ */
+async function applyScore(t: Topic, score: number, kind: string, mode?: Mode, opts: ReviewOpts = {}): Promise<void> {
+  const prof = await db.getProfile()
+  const calib = { ...(prof.calib ?? { obs: 0, pred: 0, n: 0 }) }
+  applyReview(t, score, kind, Date.now(), localDate(), { ...opts, calib })
+  if (mode) markMode(t, mode, score)
+  t.difficultyLevel = nextDifficulty(t.difficultyLevel ?? 2, t.srs.history.map((h) => h.score))
+  await db.putProfile({ ...prof, calib })
+}
+
 /** Registra o que foi estudado: cria o assunto se preciso, junta fortes/dificuldades e, com nota, reagenda a revisao. */
 export async function record(
   name: string, skill?: unknown, score?: number | null, strengths?: string[], difficulties?: string[], notes = '', kind = 'review',
@@ -41,7 +57,7 @@ export async function record(
   t.strengths = mergeList(t.strengths, strengths)
   t.difficulties = mergeList(t.difficulties, difficulties)
   if (notes) t.notes = (String(notes).trim() + (t.notes ? '\n' + t.notes : '')).slice(0, 1500)
-  if (score !== undefined && score !== null) applyReview(t, score, kind)
+  if (score !== undefined && score !== null) await applyScore(t, score, kind)
   t.updated = Date.now()
   await db.putTopic(t)
   return t
@@ -148,6 +164,12 @@ export async function contextFor(chatId: string): Promise<string> {
   const due = dueTopics(topics)
   if (due.length) lines.push('- REVIEWS DUE TODAY (priority, struggling first): ' + due.slice(0, 12).map((t) => t.name).join(', '))
   const sess = await db.getSession(chatId)
+  const done = (await db.exercisesByChat(chatId)).sort((a, b) => a.created - b.created)
+  if (!sess.conversation?.active && topics.length) {
+    // plano de pratica deterministico: o modelo executa, nao improvisa a ordem
+    const lastTopic = done.length ? topicKey(done[done.length - 1].topic) : null
+    lines.push(...planText(pickTargets(topics, 4, localDate(), lastTopic), pendingRetests(done)))
+  }
   if (sess.conversation?.active) {
     const c = sess.conversation
     lines.push('', conversationRules(), `Scenario: ${c.scenario}` + (c.role ? `\nYour role: ${c.role}` : '') +
@@ -190,7 +212,7 @@ const pick = (o: Record<string, unknown>, keys: string[]): unknown => keys.map((
 const str = (v: unknown, max: number) => String(v ?? '').slice(0, max)
 
 export async function createMcq(
-  chatId: string, topic: string, skill: unknown, title: string, questions: unknown[], purpose: Purpose | string = 'practice', shuffle = true,
+  chatId: string, topic: string, skill: unknown, title: string, questions: unknown[], purpose: Purpose | string = 'practice', shuffle = true, mode?: unknown,
 ): Promise<McqExercise> {
   const items: McqItem[] = []
   for (const raw of questions ?? []) {
@@ -209,6 +231,7 @@ export async function createMcq(
   const ex: McqExercise = {
     id: exId(), chatId, kind: 'mcq', title: str(title || topic, 120), topic, skill: skillOf(skill) ?? 'grammar',
     purpose: (['practice', 'assessment', 'review'].includes(purpose) ? purpose : 'practice') as Purpose, items: items.slice(0, 15), created: Date.now(), result: null,
+    ...(MODES.includes(mode as Mode) ? { mode: mode as Mode } : {}),
   }
   await db.putExercise(ex)
   return ex
@@ -263,31 +286,62 @@ async function need(id: string): Promise<Exercise> {
 export const getExercise = need
 
 /** Grava o resultado, registra a revisao do assunto e marca a avaliacao inicial da sessao. */
-async function finish(ex: Exercise, result: Record<string, unknown>, score: number | null): Promise<Exercise> {
+async function finish(ex: Exercise, result: Record<string, unknown>, score: number | null, opts: ReviewOpts = {}, misconceptions: string[] = []): Promise<Exercise> {
   const fresh = await need(ex.id)
   if (fresh.result) throw new LearningError('This exercise was already answered.')
   fresh.result = { ...result, score: score === null ? null : Math.round(score * 1000) / 1000, at: Date.now() }
   await db.putExercise(fresh)
   if (score !== null && fresh.topic) {
     const t = (await topicFor(fresh.topic, fresh.skill))!
-    applyReview(t, score, fresh.kind)
+    await applyScore(t, score, fresh.kind, fresh.mode, opts)
+    if (misconceptions.length) t.difficulties = mergeList(t.difficulties, misconceptions)
     await db.putTopic(t)
   }
   if (fresh.purpose === 'assessment') await markAssessed(fresh.chatId)
   return fresh
 }
 
-export async function answer(id: string, payload: { answers?: unknown[] }): Promise<Exercise> {
+/** Certeza declarada (0 a 100): "chute" ~33, "acho que sim" ~66, "tenho certeza" ~95. */
+export const CONFIDENT = 85 // erro com tanta certeza e hipercorrecao: a ideia errada esta instalada
+export const UNSURE = 40 // acerto com tao pouca certeza e fragil (ou sorte)
+
+export interface Calib {
+  confidentMisses: number
+  fragile: number
+  answered: number
+  avgConfidence: number | null
+  accuracy: number
+}
+
+export function calibrationOf(per: { given: number | null; correct: boolean; confidence: number | null }[]): Calib {
+  const answered = per.filter((p) => p.given !== null)
+  const withConf = answered.filter((p) => p.confidence !== null)
+  return {
+    confidentMisses: answered.filter((p) => !p.correct && (p.confidence ?? 0) >= CONFIDENT).length,
+    fragile: answered.filter((p) => p.correct && p.confidence !== null && p.confidence <= UNSURE).length,
+    answered: answered.length,
+    avgConfidence: withConf.length ? Math.round(withConf.reduce((a, p) => a + (p.confidence as number), 0) / withConf.length) : null,
+    accuracy: answered.length ? answered.filter((p) => p.correct).length / answered.length : 0,
+  }
+}
+
+export async function answer(id: string, payload: { answers?: unknown[]; confidence?: (number | null)[] }): Promise<Exercise> {
   const ex = await need(id)
   if (ex.result) throw new LearningError('This exercise was already answered.')
   const given = payload.answers ?? []
   if (ex.kind === 'mcq') {
+    const conf = payload.confidence ?? []
     const per = ex.items.map((it, i) => {
       const g = given[i] === null || given[i] === undefined ? null : Number(given[i])
-      return { given: Number.isFinite(g as number) ? g : null, correct: g === it.answer }
+      const c = conf[i] === null || conf[i] === undefined ? null : Math.max(0, Math.min(100, Number(conf[i])))
+      return { given: Number.isFinite(g as number) ? g : null, correct: g === it.answer, confidence: Number.isFinite(c as number) ? c : null }
     })
     const right = per.filter((p) => p.correct).length
-    return finish(ex, { items: per, right, total: per.length }, right / per.length)
+    const cal = calibrationOf(per)
+    const misconceptions = per
+      .map((p, i) => (p.given !== null && !p.correct && (p.confidence ?? 0) >= CONFIDENT ? `Misconception: "${ex.items[i].q.slice(0, 80)}" (chose "${ex.items[i].options[p.given as number]}")` : ''))
+      .filter(Boolean)
+    return finish(ex, { items: per, right, total: per.length, calibration: cal }, right / per.length, { confidentMiss: cal.confidentMisses, fragile: cal.fragile }, misconceptions)
   }
   if (ex.kind === 'written') {
     const answers = given.map((x) => String(x ?? '').trim().slice(0, 2000))
@@ -354,11 +408,14 @@ export function summaryText(ex: Exercise): string {
   if (!res) return lines.join('\n')
   if (ex.kind === 'mcq') {
     lines.push(`I got ${res.right} of ${res.total} right.`)
-    const per = res.items as { given: number | null; correct: boolean }[]
+    const per = res.items as { given: number | null; correct: boolean; confidence?: number | null }[]
     ex.items.forEach((it, i) => {
       if (!per[i].correct) {
         const mine = per[i].given !== null ? it.options[per[i].given as number] : '(blank)'
-        lines.push(`- Q${i + 1} wrong: "${it.q}" · I chose "${mine}" · correct "${it.options[it.answer]}"`)
+        const sure = (per[i].confidence ?? 0) >= CONFIDENT
+        lines.push(`- Q${i + 1} wrong: "${it.q}" · I chose "${mine}" · correct "${it.options[it.answer]}"` + (sure ? ' · I was SURE (a likely misconception: repair it with a surgical nudge, do not just state the rule)' : per[i].given === null ? ' · I did not know' : ''))
+      } else if (per[i].confidence !== null && per[i].confidence !== undefined && (per[i].confidence as number) <= UNSURE) {
+        lines.push(`- Q${i + 1} right but I guessed: "${it.q}" (fragile: practise it again soon)`)
       }
     })
   } else if (ex.kind === 'written') {

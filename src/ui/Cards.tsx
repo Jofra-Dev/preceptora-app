@@ -31,8 +31,8 @@ function Head({ kind, title, ex, children }: { kind: string; title: string; ex?:
 }
 
 /** Grava a resposta, avisa a memoria e manda o resumo (oculto) para a professora corrigir/comentar. */
-async function submit(ex: Exercise, answers: unknown[]): Promise<Exercise> {
-  const done = await L.answer(ex.id, { answers })
+async function submit(ex: Exercise, answers: unknown[], confidence?: (number | null)[]): Promise<Exercise> {
+  const done = await L.answer(ex.id, { answers, confidence })
   memoryVersion.value++
   void send(L.summaryText(done), { hidden: true, chatId: done.chatId })
   return done
@@ -60,12 +60,14 @@ function ExerciseCard({ id }: { id: string }) {
 function McqCard({ ex, update }: { ex: McqExercise; update: (e: Exercise) => void }) {
   const answered = !!ex.result
   const [picks, setPicks] = useState<(number | null)[]>(() => ex.items.map(() => null))
+  const [sure, setSure] = useState<(number | null)[]>(() => ex.items.map(() => null)) // certeza declarada (opcional): 33 chute, 66 acho que sim, 95 certeza
   const [busy, setBusy] = useState(false)
   const per = (ex.result?.items ?? []) as { given: number | null; correct: boolean }[]
+  const CONF: [number, string][] = [[33, t('confGuess')], [66, t('confThink')], [95, t('confSure')]]
   const go = async () => {
     setBusy(true)
     try {
-      update(await submit(ex, picks))
+      update(await submit(ex, picks, sure))
     } catch (e) {
       setBusy(false)
       showToast((e as Error).message)
@@ -93,6 +95,15 @@ function McqCard({ ex, update }: { ex: McqExercise; update: (e: Exercise) => voi
               )
             })}
           </div>
+          {!answered && picks[qi] !== null ? (
+            <div class="lx-conf" role="group" aria-label={t('confAsk')}>
+              <span class="lx-conf-l">{t('confAsk')}</span>
+              {CONF.map(([v, label]) => (
+                <button key={v} type="button" class={`lx-chip ${sure[qi] === v ? 'on' : ''}`} aria-pressed={sure[qi] === v}
+                  onClick={() => setSure((prev) => prev.map((c, i) => (i === qi ? (c === v ? null : v) : c)))}>{label}</button>
+              ))}
+            </div>
+          ) : null}
           {answered && it.explain ? <div class="lx-explain">{it.explain}</div> : null}
         </div>
       ))}

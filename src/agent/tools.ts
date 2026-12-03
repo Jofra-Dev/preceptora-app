@@ -170,6 +170,7 @@ const tools: Tool[] = [
         "Do not repeat the questions or answers in your text.",
       parameters: obj({
         topic: str, skill, title: str, purpose: { type: 'string', enum: ['practice', 'assessment', 'review'] },
+        mode: { type: 'string', enum: ['recall', 'discrimination', 'composition'], description: 'practice layer this quiz trains (see the PRACTICE PLAN)' },
         questions: {
           type: 'array',
           items: obj({
@@ -180,7 +181,7 @@ const tools: Tool[] = [
       }, ['topic', 'questions']),
     },
     async run(c, a) {
-      const ex = await L.createMcq(c.chatId, text(a.topic), a.skill ?? 'grammar', text(a.title), (a.questions as unknown[]) ?? [], text(a.purpose, 'practice'))
+      const ex = await L.createMcq(c.chatId, text(a.topic), a.skill ?? 'grammar', text(a.title), (a.questions as unknown[]) ?? [], text(a.purpose, 'practice'), true, a.mode)
       return { text: `Quiz created (${ex.items.length} questions, id ${ex.id}). It appears in the chat; wait for the user to answer. Say just one short sentence of introduction.`, meta: { artifact: { type: 'learn', id: ex.id } } }
     },
   },
