@@ -4,7 +4,9 @@ import { settings } from './settings.ts'
 
 const en = {
   appName: 'Preceptora',
-  navChat: 'Chat', navProgress: 'Progress', navSettings: 'Settings',
+  navToday: 'Today', navChat: 'Tutor', navNotes: 'Notes', navProgress: 'Progress', navSettings: 'Settings',
+  todayTitle: 'Today', todaySoon: 'Your daily path will appear here, shaped by what you know and what is hard for you.',
+  notesTitle: 'Notes', notesSoon: 'Your second brain: notes and sources linked together, with a map of how they connect.',
   save: 'Save', remove: 'Remove',
   chatgptSignIn: 'Sign in with ChatGPT', chatgptHow: 'Uses your ChatGPT Plus or Pro plan. A browser opens for you to sign in, then you come back here.',
   chatgptConnected: 'Connected to ChatGPT', chatgptAs: 'Signed in as {who}', chatgptWaiting: 'Waiting for the browser…', cancel: 'Cancel', disconnect: 'Disconnect',
@@ -63,7 +65,9 @@ export type Key = keyof typeof en
 
 const pt: Record<Key, string> = {
   appName: 'Preceptora',
-  navChat: 'Conversa', navProgress: 'Progresso', navSettings: 'Ajustes',
+  navToday: 'Hoje', navChat: 'Tutora', navNotes: 'Notas', navProgress: 'Progresso', navSettings: 'Ajustes',
+  todayTitle: 'Hoje', todaySoon: 'Seu caminho do dia vai aparecer aqui, moldado pelo que você sabe e pelo que é difícil para você.',
+  notesTitle: 'Notas', notesSoon: 'Seu segundo cérebro: notas e fontes ligadas entre si, com um mapa de como se conectam.',
   save: 'Salvar', remove: 'Remover',
   chatgptSignIn: 'Entrar com ChatGPT', chatgptHow: 'Usa o seu plano ChatGPT Plus ou Pro. O navegador abre para você entrar, e depois você volta aqui.',
   chatgptConnected: 'Conectado ao ChatGPT', chatgptAs: 'Conectado como {who}', chatgptWaiting: 'Aguardando o navegador…', cancel: 'Cancelar', disconnect: 'Desconectar',

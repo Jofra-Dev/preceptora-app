@@ -9,6 +9,7 @@ import { Icon } from './ui/icons.tsx'
 import { Onboarding } from './ui/Onboarding.tsx'
 import { ProgressView } from './ui/Progress.tsx'
 import { SettingsView } from './ui/Settings.tsx'
+import { Soon } from './ui/Soon.tsx'
 
 function Toast() {
   const v = toast.value
@@ -21,17 +22,33 @@ function Toast() {
   )
 }
 
+type NavIcon = 'today' | 'chat' | 'graph' | 'chart' | 'gear'
+
 function Nav() {
-  const items: [Tab, 'chat' | 'chart' | 'gear', string][] = [['chat', 'chat', t('navChat')], ['progress', 'chart', t('navProgress')], ['settings', 'gear', t('navSettings')]]
+  const items: [Tab, NavIcon, string][] = [
+    ['today', 'today', t('navToday')], ['chat', 'chat', t('navChat')], ['notes', 'graph', t('navNotes')],
+    ['progress', 'chart', t('navProgress')], ['settings', 'gear', t('navSettings')],
+  ]
   return (
     <nav class="nav" aria-label="main">
       {items.map(([id, icon, label]) => (
-        <button key={id} class={tab.value === id ? 'on' : ''} aria-label={label} title={label} aria-current={tab.value === id ? 'page' : undefined} onClick={() => { tab.value = id; historyOpen.value = false }}>
-          <Icon name={icon} size={26} />
+        <button key={id} class={tab.value === id ? 'on' : ''} aria-label={label} aria-current={tab.value === id ? 'page' : undefined} onClick={() => { tab.value = id; historyOpen.value = false }}>
+          <Icon name={icon} size={22} />
+          <span>{label}</span>
         </button>
       ))}
     </nav>
   )
+}
+
+function Screen() {
+  switch (tab.value) {
+    case 'today': return <Soon icon="today" title="todayTitle" body="todaySoon" />
+    case 'notes': return <Soon icon="graph" title="notesTitle" body="notesSoon" />
+    case 'progress': return <ProgressView />
+    case 'settings': return <SettingsView />
+    default: return <ChatView />
+  }
 }
 
 export function App() {
@@ -50,7 +67,7 @@ export function App() {
   return (
     <div class="app">
       <main>
-        {tab.value === 'chat' ? <ChatView /> : tab.value === 'progress' ? <ProgressView /> : <SettingsView />}
+        <Screen />
       </main>
       <Nav />
       <Toast />

@@ -18,7 +18,7 @@ function Ring({ value }: { value: number | null }) {
   const c = 2 * Math.PI * r
   return (
     <svg class="ring" width="46" height="46" viewBox="0 0 46 46" aria-label={value === null ? '?' : `${value}`}>
-      <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(255,236,220,.1)" stroke-width="5" />
+      <circle cx="23" cy="23" r={r} fill="none" stroke="var(--press)" stroke-width="5" />
       <circle
         cx="23" cy="23" r={r} fill="none" stroke={v >= 75 ? 'var(--ok)' : v >= 60 ? 'var(--warn)' : 'var(--err)'} stroke-width="5" stroke-linecap="round"
         stroke-dasharray={`${(c * v) / 100} ${c}`} transform="rotate(-90 23 23)"

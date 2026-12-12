@@ -11,7 +11,7 @@ import { getKey } from '../core/secrets.ts'
 import { getLang } from '../learning/service.ts'
 import { makeProvider } from '../llm/presets.ts'
 
-export type Tab = 'chat' | 'progress' | 'settings'
+export type Tab = 'today' | 'chat' | 'notes' | 'progress' | 'settings'
 export const tab = signal<Tab>('chat')
 export const chats = signal<ChatRow[]>([])
 export const activeChat = signal<string | null>(null)
