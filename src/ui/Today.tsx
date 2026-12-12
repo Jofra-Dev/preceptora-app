@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'preact/hooks'
-import { keyReady, memoryVersion, newChat, send, tab } from '../app/state.ts'
+import { keyReady, memoryVersion, newChat, practiceRequest, send, tab } from '../app/state.ts'
 import { t } from '../core/i18n.ts'
 import type { Key } from '../core/i18n.ts'
 import { planDay } from '../learning/path.ts'
 import type { DayPlan, Station } from '../learning/path.ts'
+import { buildQuick } from '../learning/quick.ts'
+import type { QuickKind } from '../learning/quick.ts'
 import { overview } from '../learning/service.ts'
 import type { Skill } from '../learning/types.ts'
 import { Doodle, RoughDefs, blobPath } from './doodles.tsx'
 import type { DoodleName } from './doodles.tsx'
 import { Icon } from './icons.tsx'
-import { LessonView } from './Lesson.tsx'
+import { LessonView, deviceOptions, stationLoader } from './Lesson.tsx'
 import { WorkshopView } from './Workshop.tsx'
 import { CURRENT_R, NODE_R, W, curve, labelBox, landmarkAt, nodeX, nodeY, trailHeight } from './trailGeometry.ts'
 
@@ -20,6 +22,9 @@ const SKILL: Record<Skill, [DoodleName, Key]> = {
 }
 
 const SCENARIOS: Key[] = ['scnStandup', 'scnReview', 'scnBug', 'scnIncident', 'scnInterview', 'scnPlanning']
+
+/** Titulo mostrado enquanto a pratica das acoes rapidas carrega; depois entra o nome do assunto. */
+const practiceTitle = (k: QuickKind) => t(k === 'review' ? 'qaReview' : k === 'dictation' ? 'dictation' : k === 'pronunciation' ? 'pronunciation' : 'levelCheckTitle')
 
 /** Sem IA conectada o caminho e o mesmo do chat: levar aos ajustes. `fresh` abre uma conversa nova (simulacoes sao por conversa). */
 async function go(prompt: string, fresh = false): Promise<void> {
@@ -121,11 +126,22 @@ function DayRing({ done, total }: { done: number; total: number }) {
 
 export function TodayView() {
   const [state, setState] = useState<{ plan: DayPlan; goal: string } | null>(null)
-  const [view, setView] = useState<{ kind: 'lesson'; station: Station } | { kind: 'workshop' } | null>(null)
+  const [view, setView] = useState<{ kind: 'lesson'; station: Station } | { kind: 'practice'; req: QuickKind } | { kind: 'workshop' } | null>(null)
+  // o botao + da barra pede uma pratica (revisar, ditado, pronuncia, nivel): abre aqui, com o mesmo motor das estacoes
+  const req = practiceRequest.value
+  useEffect(() => {
+    if (!req) return
+    practiceRequest.value = null
+    setView({ kind: 'practice', req })
+  }, [req])
   useEffect(() => {
     void overview().then((ov) => setState({ plan: planDay(ov.topics, ov.today), goal: ov.profile.goal }))
   }, [memoryVersion.value])
-  if (view?.kind === 'lesson') return <LessonView station={view.station} onClose={() => setView(null)} />
+  if (view?.kind === 'lesson') return <LessonView key={view.station.id} title={view.station.name} load={stationLoader(view.station)} onClose={() => setView(null)} />
+  if (view?.kind === 'practice') {
+    const kind = view.req
+    return <LessonView key={kind} title={practiceTitle(kind)} load={async () => buildQuick(kind, await deviceOptions())} onClose={() => setView(null)} />
+  }
   if (view?.kind === 'workshop') return <WorkshopView onClose={() => setView(null)} />
   if (!state) return <section class="screen" />
   const { plan, goal } = state

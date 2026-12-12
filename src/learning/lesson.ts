@@ -71,6 +71,8 @@ export interface LessonStep {
   questions?: McqInput[]
   ids?: string[] // perguntas do banco usadas (para nao repetir na proxima vez)
   phrases?: string[]
+  topic?: string // assunto proprio do passo (verificacao de nivel); sem isso vale o da licao
+  skill?: Skill
 }
 
 type AudioFormat = Exclude<Format, 'mcq'>
@@ -89,6 +91,7 @@ export interface LessonOptions {
   speak?: boolean // o aparelho fala (ditado)
   listen?: boolean // o aparelho ouve (pronuncia)
   explainIn?: 'pt' | 'en'
+  only?: 'dictation' | 'pronunciation' // pratica so desse formato (4 frases), sem quiz
   stats?: Record<Format, FormatStat> // para testes; por padrao sai do historico de revisoes
 }
 
@@ -140,6 +143,12 @@ export async function buildLesson(s: { name: string; skill: Skill; mode: Mode; d
 
   const speak = o.speak !== false && phrasePool.length >= 2
   const listen = o.listen !== false && phrasePool.length >= 2
+  if (o.only) {
+    const base: LessonPlan = { topic: s.name, skill: s.skill, mode: s.mode, guides: guides.map((g) => g.title), pickedFormat: null, steps: [] }
+    const ok = o.only === 'dictation' ? speak : listen
+    return { ...base, steps: ok ? [{ kind: o.only, phrases: phrases(4) }] : [mcq(4)] }
+  }
+
   const steps: LessonStep[] = []
   const audio = (f: AudioFormat): void => {
     if (f === 'dictation' ? speak : listen) steps.push({ kind: f, phrases: phrases(2) })
@@ -169,29 +178,67 @@ export async function buildLesson(s: { name: string; skill: Skill; mode: Mode; d
   }
 }
 
+/** Habilidade que cada guia treina, para a verificacao de nivel registrar o assunto com o tipo certo. */
+export const GUIDE_SKILL: Record<string, Skill> = {
+  'stand-up': 'conversation', 'code-review': 'writing', 'pull-request': 'writing', 'bug-report': 'writing', incident: 'writing',
+  interview: 'conversation', 'async-writing': 'writing', meetings: 'conversation', 'false-friends': 'vocabulary', 'trade-offs': 'conversation',
+}
+
+/**
+ * Verificacao de nivel sem IA: 2 perguntas de cada um de 4 guias (sorteados por dia, as ainda nao vistas primeiro). Cada guia vira um
+ * assunto na memoria com o resultado, entao a trilha de quem esta comecando ja nasce com o que a pessoa sabe e o que precisa de reforco.
+ */
+export async function buildLevelCheck(o: LessonOptions = {}): Promise<LessonPlan> {
+  const today = o.today ?? localDate()
+  const rnd = rng(hash(`${today}|level`))
+  const seen = await getSeen()
+  const explainIn = o.explainIn ?? 'en'
+  const titles = new Map((await db.allNotes()).filter((n) => n.trust === 'curated').map((n) => [n.id.replace(/^pack_/, ''), n.title]))
+  const slugs = Object.keys(QUIZ)
+    .filter((s) => titles.has(s))
+    .map((s) => ({ s, tie: rnd() }))
+    .sort((a, b) => a.tie - b.tie)
+    .slice(0, 4)
+    .map((x) => x.s)
+  const steps: LessonStep[] = slugs.map((slug) => {
+    const take = QUIZ[slug]
+      .map((q, i) => ({ id: `${slug}:${i}`, q, tie: rnd() }))
+      .sort((a, b) => (seen[a.id] ?? '').localeCompare(seen[b.id] ?? '') || a.tie - b.tie)
+      .slice(0, 2)
+    return {
+      kind: 'mcq', topic: titles.get(slug)!, skill: GUIDE_SKILL[slug] ?? 'grammar', ids: take.map((x) => x.id),
+      questions: take.map((x) => ({ q: x.q.q, options: x.q.options, answer: x.q.answer, explain: x.q[explainIn] })),
+    }
+  })
+  return { topic: t('levelCheckTitle'), skill: 'grammar', mode: 'recall', guides: slugs.map((s) => titles.get(s)!), pickedFormat: null, steps }
+}
+
 /**
  * Cria os exercicios da licao (cartoes avulsos: nao ha conversa, so o assunto) e marca as perguntas como vistas.
  * Todos levam a habilidade do assunto: o servico faz o assunto assumir a habilidade do ultimo exercicio, e a estacao nao deve mudar de tipo por causa disso.
+ * Um passo pode ter assunto e habilidade proprios (verificacao de nivel); sem isso vale o da licao.
  */
-export async function createLessonExercises(plan: LessonPlan, chatId = 'daily'): Promise<{ id: string; kind: LessonStep['kind'] }[]> {
-  const out: { id: string; kind: LessonStep['kind'] }[] = []
+export async function createLessonExercises(plan: LessonPlan, chatId = 'daily'): Promise<{ id: string; kind: LessonStep['kind']; topic: string }[]> {
+  const out: { id: string; kind: LessonStep['kind']; topic: string }[] = []
   const today = localDate()
   const seen = await getSeen()
-  const own = async (ex: Exercise): Promise<string> => {
-    await db.putExercise({ ...ex, skill: plan.skill })
-    return ex.id
-  }
   for (const step of plan.steps) {
+    const topic = step.topic ?? plan.topic
+    const skill = step.skill ?? plan.skill
+    const own = async (ex: Exercise): Promise<string> => {
+      await db.putExercise({ ...ex, skill })
+      return ex.id
+    }
     if (step.kind === 'mcq') {
-      const ex = await L.createMcq(chatId, plan.topic, plan.skill, t('lessonQuizTitle', { topic: plan.topic }), step.questions ?? [], 'practice', true, plan.mode)
-      out.push({ id: await own(ex), kind: 'mcq' })
+      const ex = await L.createMcq(chatId, topic, skill, t('lessonQuizTitle', { topic }), step.questions ?? [], 'practice', true, plan.mode)
+      out.push({ id: await own(ex), kind: 'mcq', topic })
       for (const id of step.ids ?? []) seen[id] = today
     } else if (step.kind === 'dictation') {
-      const ex = await L.createDictation(chatId, plan.topic, t('lessonDictationTitle', { topic: plan.topic }), step.phrases ?? [])
-      out.push({ id: await own(ex), kind: 'dictation' })
+      const ex = await L.createDictation(chatId, topic, t('lessonDictationTitle', { topic }), step.phrases ?? [])
+      out.push({ id: await own(ex), kind: 'dictation', topic })
     } else {
-      const ex = await L.createPronunciation(chatId, plan.topic, t('lessonPronTitle', { topic: plan.topic }), step.phrases ?? [])
-      out.push({ id: await own(ex), kind: 'pronunciation' })
+      const ex = await L.createPronunciation(chatId, topic, t('lessonPronTitle', { topic }), step.phrases ?? [])
+      out.push({ id: await own(ex), kind: 'pronunciation', topic })
     }
   }
   await (await db.getDb()).put('kv', seen, 'lessonSeen')

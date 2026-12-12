@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { historyOpen, initApp, keyReady, notesIntent, quickOpen, send, tab, toast } from './app/state.ts'
+import { historyOpen, initApp, keyReady, notesIntent, practiceRequest, quickOpen, send, showToast, tab, toast } from './app/state.ts'
 import type { Tab } from './app/state.ts'
 import { blocked, neighbour, slideDirection, swipeDirection } from './app/swipe.ts'
 import type { Point } from './app/swipe.ts'
@@ -30,18 +30,20 @@ type NavIcon = 'today' | 'chat' | 'graph' | 'chart' | 'gear'
 /** Atalhos do botao +: cada um abre o tutor ja com o pedido pronto (ou, sem IA conectada, leva aos ajustes). */
 function QuickActions() {
   const go = (run: () => void) => { quickOpen.value = false; run() }
+  // praticas que funcionam sem IA: abrem na aba Hoje, com o mesmo motor das estacoes da trilha
+  const practice = (kind: NonNullable<typeof practiceRequest.value>) => go(() => { tab.value = 'today'; practiceRequest.value = kind })
   const ask = (prompt: string) => go(() => {
-    if (!keyReady.value) { tab.value = 'settings'; return }
+    if (!keyReady.value) { showToast(t('needsAi')); tab.value = 'settings'; return }
     tab.value = 'chat'
     void send(prompt)
   })
   const items: [NavIcon | 'note' | 'repeat' | 'headphones' | 'mic' | 'target', string, () => void][] = [
     ['note', t('qaNote'), () => go(() => { notesIntent.value = 'new'; tab.value = 'notes' })],
-    ['repeat', t('qaReview'), () => ask(t('promptReview'))],
+    ['repeat', t('qaReview'), () => practice('review')],
     ['chat', t('conversation'), () => ask(t('promptConversation'))],
-    ['headphones', t('dictation'), () => ask(t('promptDictation'))],
-    ['mic', t('pronunciation'), () => ask(t('promptPronunciation'))],
-    ['target', t('qaAssess'), () => ask(t('promptAssess'))],
+    ['headphones', t('dictation'), () => practice('dictation')],
+    ['mic', t('pronunciation'), () => practice('pronunciation')],
+    ['target', t('qaAssess'), () => practice('level')],
   ]
   return (
     <div class="qa-wrap" onClick={() => (quickOpen.value = false)}>

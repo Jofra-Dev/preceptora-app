@@ -386,3 +386,8 @@ h2.ed-title { margin: 0; }
 @keyframes pulse { 50% { opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 @media (min-width: 700px) { .app, .onboard { max-width: 560px; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
+
+/* resultado por assunto (verificacao de nivel) */
+.lesson-rows { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; text-align: left; }
+.lesson-row { display: grid; grid-template-columns: 1fr 70px 40px; gap: 10px; align-items: center; font-size: 13.5px; }
+.lesson-row b { text-align: right; }

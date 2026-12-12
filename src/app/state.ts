@@ -24,6 +24,8 @@ export const keyReady = signal(false)
 export const historyOpen = signal(false)
 /** Painel de acoes rapidas (botao + da barra inferior). */
 export const quickOpen = signal(false)
+/** Pratica pedida pelo botao + (sem IA): a aba Hoje abre e consome. */
+export const practiceRequest = signal<'review' | 'dictation' | 'pronunciation' | 'level' | null>(null)
 /** Pedido para a aba Notas: abrir direto uma nota nova. A tela consome e zera. */
 export const notesIntent = signal<'new' | null>(null)
 export const toast = signal<{ text: string; action?: { label: string; run: () => void } } | null>(null)
