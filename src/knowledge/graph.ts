@@ -140,6 +140,7 @@ export function layout(ids: string[], edges: [string, string][], opts: { iterati
   }
 
   const k = Math.min(0.8 * Math.sqrt((size * size) / n), 110) // poucos nos nao precisam ficar longe uns dos outros
+  const reach = 3 * k // alem disso a repulsao some: grupos sem ligacao entre si ficam perto em vez de fugir para os cantos
   let temp = size / 6
   const dx = new Float64Array(n)
   const dy = new Float64Array(n)
@@ -152,6 +153,7 @@ export function layout(ids: string[], edges: [string, string][], opts: { iterati
         let ey = y[i] - y[j]
         let d = Math.hypot(ex, ey)
         if (d < 0.01) { ex = rnd() - 0.5; ey = rnd() - 0.5; d = Math.hypot(ex, ey) || 0.01 }
+        if (d > reach) continue
         const f = (k * k) / d / d
         dx[i] += ex * f; dy[i] += ey * f
         dx[j] -= ex * f; dy[j] -= ey * f

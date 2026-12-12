@@ -116,7 +116,7 @@ export function GraphView({ graph, selected, onSelect }: { graph: Graph; selecte
   }
   const tapped = () => travelled.current <= 6
 
-  const labelled = (n: GNode) => (selected ? n.id === selected || near.has(n.id) : graph.nodes.length <= 30 || view.k >= 1.8 || n.degree >= 3)
+  const labelled = (n: GNode) => (selected ? n.id === selected || near.has(n.id) : graph.nodes.length <= 18 || view.k >= 1.8 || n.degree >= 3)
 
   return (
     <div class="graph">

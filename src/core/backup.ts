@@ -26,7 +26,10 @@ export async function makeBackup(): Promise<Backup> {
     const tx = db.transaction(name)
     const keys = await tx.store.getAllKeys()
     const values = await tx.store.getAll()
-    data[name] = values.map((value, i) => ({ key: name === 'kv' ? keys[i] : undefined, value }))
+    // os guias embutidos (trust 'curated') nao entram: o app os reinstala sozinho
+    data[name] = values
+      .map((value, i) => ({ key: name === 'kv' ? keys[i] : undefined, value }))
+      .filter((r) => !(name === 'notes' && (r.value as { trust?: string }).trust === 'curated'))
   }
   // chave de API fica de fora de proposito; o restante das configuracoes pode ir
   return { app: 'preceptora', version: VERSION, exportedAt: new Date().toISOString(), settings: settings.value, data }

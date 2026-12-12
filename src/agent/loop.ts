@@ -2,6 +2,7 @@
 
 import * as db from '../core/db.ts'
 import type { StoredMessage, ToolCall } from '../core/db.ts'
+import { knowledgeContext } from '../knowledge/retrieve.ts'
 import * as L from '../learning/service.ts'
 import type { ChatMsg, Provider, ToolSpec } from '../llm/types.ts'
 import { Aborted, LLMError } from '../llm/types.ts'
@@ -106,6 +107,10 @@ export async function runTurn(o: TurnOptions): Promise<'done' | 'aborted' | stri
     // na conversacao nada de ferramentas de ajuda: so a de encerrar
     const tools: ToolSpec[] = last ? [] : conv ? TOOL_SPECS.filter((t) => t.name === 'learn_conversation_end') : TOOL_SPECS
     let system = persona(o.lang, o.assistantName, o.goal) + '\n\n' + (await L.contextFor(o.chatId))
+    if (!conv && !last) {
+      const kb = await knowledgeContext()
+      if (kb) system += '\n\n' + kb
+    }
     if (last) system += '\n\n[STEP LIMIT REACHED] Do not use tools. Answer with text only: summarise what was done and the next step.'
 
     const history = fitContext(toChatMessages(await db.listMessages(o.chatId)))

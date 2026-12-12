@@ -25,6 +25,14 @@ function ToolRow({ m }: { m: StoredMessage }) {
   const art = m.meta?.artifact as Record<string, unknown> | undefined
   if (art?.type === 'learn' && !m.isError) return <div class="msg card"><LearnCard art={art} /></div>
   if (m.isError) return null // erros de ferramenta sao conversa entre o app e o modelo; ele corrige sozinho
+  if (m.name === 'search_knowledge' || m.name === 'read_note') {
+    const titles = ((m.meta?.sources as { title: string }[] | undefined) ?? []).map((s) => s.title)
+    return titles.length ? <div class="chip"><Icon name="book" size={14} />{t('consulted', { titles: titles.join(', ') })}</div> : null
+  }
+  if (m.name === 'save_note') {
+    const note = m.meta?.note as { title: string } | undefined
+    return note ? <div class="chip"><Icon name="note" size={14} />{t('noteSaved', { title: note.title })}</div> : null
+  }
   if (m.name === 'learn_record' || m.name === 'learn_profile' || m.name === 'learn_resolve') {
     return <div class="chip"><Icon name="check" size={14} />{t('memoryUpdated')}</div>
   }

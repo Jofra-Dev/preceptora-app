@@ -18,7 +18,9 @@ function NoteList({ notes, onOpen }: { notes: NoteRow[]; onOpen: (n: NoteRow) =>
   const [q, setQ] = useState('')
   const shown = useMemo(() => {
     const key = norm(q)
-    return key ? notes.filter((n) => norm(`${n.title} ${n.body}`).includes(key)) : notes
+    const found = key ? notes.filter((n) => norm(`${n.title} ${n.body}`).includes(key)) : notes
+    // as notas da pessoa primeiro; os guias embutidos (fontes) depois
+    return [...found.filter((n) => n.trust === 'user'), ...found.filter((n) => n.trust !== 'user')]
   }, [notes, q])
   return (
     <>

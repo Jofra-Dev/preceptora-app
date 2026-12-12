@@ -106,3 +106,19 @@ describe('layout', () => {
     expect(performance.now() - t0).toBeLessThan(2000)
   })
 })
+
+describe('layout com grupos sem ligacao', () => {
+  it('dois grupos separados ficam perto um do outro, e nao nos cantos', () => {
+    const a = Array.from({ length: 10 }, (_, i) => `a${i}`)
+    const b = Array.from({ length: 4 }, (_, i) => `b${i}`)
+    const edges: [string, string][] = [...a.slice(1).map((id): [string, string] => [a[0], id]), ...b.slice(1).map((id): [string, string] => [b[0], id])]
+    const pos = layout([...a, ...b], edges, { size: 340 })
+    const cx = (ids: string[]) => ({ x: ids.reduce((s, id) => s + pos.get(id)!.x, 0) / ids.length, y: ids.reduce((s, id) => s + pos.get(id)!.y, 0) / ids.length })
+    const ca = cx(a)
+    const cb = cx(b)
+    expect(Math.hypot(ca.x - cb.x, ca.y - cb.y)).toBeLessThan(260)
+    // o grupo grande ocupa boa parte da area (nao fica espremido)
+    const xs = a.map((id) => pos.get(id)!.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(120)
+  })
+})
