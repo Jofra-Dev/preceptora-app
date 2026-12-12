@@ -33,23 +33,43 @@ export interface ToolCall {
   argsError?: string
 }
 
+export type NoteKind = 'note' | 'source' | 'scenario'
+
+/** Nota do "segundo cerebro". Os links entre notas vivem no texto, como [[Titulo]], e sao lidos de la (nada duplicado aqui). */
+export interface NoteRow {
+  id: string
+  title: string
+  body: string // markdown
+  kind: NoteKind
+  trust: 'user' | 'curated' // curated = fonte embutida no app, somente leitura
+  origin: string // de onde veio (ex.: nome da fonte); vazio nas notas do usuario
+  created: number
+  updated: number
+}
+
 const NAME_DEFAULT = 'preceptora'
 let dbName = NAME_DEFAULT
 let dbPromise: Promise<IDBPDatabase> | null = null
 
 export function getDb(): Promise<IDBPDatabase> {
-  dbPromise ??= openDB(dbName, 1, {
-    upgrade(db) {
-      db.createObjectStore('kv')
-      db.createObjectStore('topics', { keyPath: 'id' })
-      const ex = db.createObjectStore('exercises', { keyPath: 'id' })
-      ex.createIndex('chatId', 'chatId')
-      db.createObjectStore('sessions', { keyPath: 'chatId' })
-      const chats = db.createObjectStore('chats', { keyPath: 'id' })
-      chats.createIndex('updated', 'updated')
-      const msgs = db.createObjectStore('messages', { keyPath: 'id', autoIncrement: true })
-      msgs.createIndex('chatId', 'chatId')
-      db.createObjectStore('audio') // audio de ditado/pronuncia ja sintetizado (Blob), chave "exercicio:indice"
+  dbPromise ??= openDB(dbName, 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('kv')
+        db.createObjectStore('topics', { keyPath: 'id' })
+        const ex = db.createObjectStore('exercises', { keyPath: 'id' })
+        ex.createIndex('chatId', 'chatId')
+        db.createObjectStore('sessions', { keyPath: 'chatId' })
+        const chats = db.createObjectStore('chats', { keyPath: 'id' })
+        chats.createIndex('updated', 'updated')
+        const msgs = db.createObjectStore('messages', { keyPath: 'id', autoIncrement: true })
+        msgs.createIndex('chatId', 'chatId')
+        db.createObjectStore('audio') // audio de ditado/pronuncia ja sintetizado (Blob), chave "exercicio:indice"
+      }
+      if (oldVersion < 2) {
+        const notes = db.createObjectStore('notes', { keyPath: 'id' })
+        notes.createIndex('updated', 'updated')
+      }
     },
   })
   return dbPromise
@@ -151,6 +171,20 @@ export async function restoreChat(copy: { chat: ChatRow; messages: StoredMessage
   const db = await getDb()
   await db.put('chats', copy.chat)
   for (const m of copy.messages) await db.put('messages', m)
+}
+
+// ---- notas ----
+export async function getNote(id: string): Promise<NoteRow | undefined> {
+  return (await getDb()).get('notes', id)
+}
+export async function putNote(n: NoteRow): Promise<void> {
+  await (await getDb()).put('notes', n)
+}
+export async function allNotes(): Promise<NoteRow[]> {
+  return ((await (await getDb()).getAll('notes')) as NoteRow[]).sort((a, b) => b.updated - a.updated)
+}
+export async function deleteNote(id: string): Promise<void> {
+  await (await getDb()).delete('notes', id)
 }
 
 // ---- audio ja gerado ----

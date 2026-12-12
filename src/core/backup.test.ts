@@ -77,6 +77,27 @@ describe('backup', () => {
     expect(await getKey('openrouter')).toBe(SECRET) // a chave nunca saiu do cofre, e restaurar nao mexe nela
   })
 
+  it('leva as notas no backup e as restaura em um banco novo', async () => {
+    await db.putNote({ id: 'note_1', title: 'Stand-up', body: 'Ver [[Code review]]', kind: 'note', trust: 'user', origin: '', created: 1, updated: 2 })
+    const text = JSON.stringify(await makeBackup())
+    expect(parseBackup(text).data.notes).toHaveLength(1)
+    await db.resetDb()
+    await restoreBackup(parseBackup(text))
+    expect((await db.getNote('note_1'))?.body).toBe('Ver [[Code review]]')
+  })
+
+  it('aceita um backup antigo (versao 1, sem notas)', async () => {
+    const old = JSON.stringify({ app: 'preceptora', version: 1, exportedAt: '2026-01-01', settings: null, data: { topics: [] } })
+    await restoreBackup(parseBackup(old))
+    expect(await db.allNotes()).toEqual([])
+  })
+
+  it('apagar tudo tambem apaga as notas', async () => {
+    await db.putNote({ id: 'note_1', title: 'x', body: '', kind: 'note', trust: 'user', origin: '', created: 1, updated: 1 })
+    await wipeAll()
+    expect(await db.allNotes()).toEqual([])
+  })
+
   it('recusa arquivos que nao sao backup', () => {
     expect(() => parseBackup('nao e json')).toThrow()
     expect(() => parseBackup(JSON.stringify({ hello: 1 }))).toThrow(/not a Preceptora backup/)

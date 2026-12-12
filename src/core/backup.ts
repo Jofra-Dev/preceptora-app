@@ -1,4 +1,4 @@
-// Backup e restauracao dos dados (conversas, memoria, exercicios, configuracoes). As chaves de API NUNCA entram no arquivo.
+// Backup e restauracao dos dados (conversas, memoria, exercicios, notas, configuracoes). As chaves de API NUNCA entram no arquivo.
 
 import { Capacitor } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
@@ -8,8 +8,8 @@ import { getDb } from './db.ts'
 import { clearAllKeys } from './secrets.ts'
 import { DEFAULTS, loadSettings, settings } from './settings.ts'
 
-const STORES = ['kv', 'topics', 'exercises', 'sessions', 'chats', 'messages'] as const
-const VERSION = 1
+const STORES = ['kv', 'topics', 'exercises', 'sessions', 'chats', 'messages', 'notes'] as const
+const VERSION = 2
 
 export interface Backup {
   app: 'preceptora'

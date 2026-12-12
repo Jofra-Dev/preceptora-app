@@ -22,6 +22,10 @@ const P: Record<string, string> = {
   upload: '<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13"/>',
   alert: '<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>',
+  note: '<path d="M4 6h9M4 11h5M4 16h4M14.5 18.5l5-5-2.5-2.5-5 5-.5 3z"/>',
+  headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5zM20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+  repeat: '<path d="M20 11a8 8 0 0 0-14-4M4 4v4h4M4 13a8 8 0 0 0 14 4M20 20v-4h-4"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
   today: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>',
   graph: '<circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.3 8l2.6 7.7M15.8 7.7L13 15.6M8.5 7.2l6.9-.9"/>',
 }

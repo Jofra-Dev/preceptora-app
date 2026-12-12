@@ -1,14 +1,19 @@
-import { useRef } from 'preact/hooks'
-import { initApp, openChat, showToast, tab } from '../app/state.ts'
+import { useRef, useState } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
+import { initApp, keyReady, openChat, showToast } from '../app/state.ts'
 import { makeBackup, parseBackup, restoreBackup, saveFile, wipeAll } from '../core/backup.ts'
 import { t } from '../core/i18n.ts'
+import type { Key } from '../core/i18n.ts'
 import { LANGUAGES, langByCode } from '../core/langs.ts'
-import { saveSettings, settings } from '../core/settings.ts'
+import { providerConfig, saveSettings, settings } from '../core/settings.ts'
 import { speak, ttsAvailable, voicesFor } from '../voice/tts.ts'
+import { Icon } from './icons.tsx'
 import { ProviderPicker } from './ProviderPicker.tsx'
 
 export const APP_VERSION = '0.1.0'
 const REPO = 'https://github.com/Jofra-Dev/preceptora-app'
+
+type Section = 'study' | 'tutor' | 'ai' | 'data' | 'app'
 
 function LanguageSelect({ value, onChange }: { value: string; onChange: (code: string) => void }) {
   return (
@@ -18,9 +23,25 @@ function LanguageSelect({ value, onChange }: { value: string; onChange: (code: s
   )
 }
 
+/** Pagina de uma secao: seta de voltar e o titulo no topo. */
+function Page({ title, onBack, children }: { title: Key; onBack: () => void; children: ComponentChildren }) {
+  return (
+    <section class="screen">
+      <header class="top">
+        <button class="ic" aria-label={t('back')} onClick={onBack}><Icon name="back" /></button>
+        <div class="title"><b>{t(title)}</b></div>
+        <div class="gap" />
+      </header>
+      <div class="scroll pad-x"><div class="form">{children}</div></div>
+    </section>
+  )
+}
+
 export function SettingsView() {
   const s = settings.value
+  const [section, setSection] = useState<Section | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  const back = () => setSection(null)
 
   const testVoice = async () => {
     const loc = langByCode(s.target).locale
@@ -52,57 +73,83 @@ export function SettingsView() {
     showToast(t('deleted'))
   }
 
-  return (
-    <section class="screen">
-      <header class="top"><div class="title"><b>{t('settingsTitle')}</b></div></header>
-      <div class="scroll pad-x">
-        <h3 class="sec">{t('secLanguages')}</h3>
-        <div class="form">
-          <label class="field"><span>{t('iStudy')}</span><LanguageSelect value={s.target} onChange={(c) => void saveSettings({ target: c })} /></label>
-          <label class="field"><span>{t('myLanguage')}</span><LanguageSelect value={s.native} onChange={(c) => void saveSettings({ native: c })} /></label>
-          <label class="field">
-            <span>{t('appLanguage')}</span>
-            <select value={s.uiLang} onChange={(e) => void saveSettings({ uiLang: (e.currentTarget as HTMLSelectElement).value as 'pt-BR' | 'en' })}>
-              <option value="pt-BR">Português (Brasil)</option><option value="en">English</option>
-            </select>
-          </label>
-        </div>
-
-        <h3 class="sec">{t('secTutor')}</h3>
-        <div class="form">
-          <label class="field"><span>{t('tutorName')}</span><input value={s.assistantName} onChange={(e) => void saveSettings({ assistantName: (e.currentTarget as HTMLInputElement).value.trim() || 'Preceptora' })} /></label>
-          <label class="field"><span>{t('myGoal')}</span><input value={s.goal} placeholder={t('goalPlaceholder')} onChange={(e) => void saveSettings({ goal: (e.currentTarget as HTMLInputElement).value.trim() })} /></label>
-        </div>
-
-        <h3 class="sec">{t('secProvider')}</h3>
-        <ProviderPicker />
-
-        <h3 class="sec">{t('secVoice')}</h3>
-        <div class="form">
-          <label class="field">
-            <span>{t('speechSpeed')} · {s.tts.rate.toFixed(1)}×</span>
-            <input type="range" min="0.5" max="1.5" step="0.1" value={s.tts.rate} onChange={(e) => void saveSettings({ tts: { ...s.tts, rate: Number((e.currentTarget as HTMLInputElement).value) } })} />
-          </label>
-          <div class="row-actions"><button class="ghost" onClick={() => void testVoice()}>{t('testVoice')}</button></div>
-        </div>
-
-        <h3 class="sec">{t('secData')}</h3>
+  if (section === 'study') {
+    return (
+      <Page title="secStudy" onBack={back}>
+        <label class="field"><span>{t('iStudy')}</span><LanguageSelect value={s.target} onChange={(c) => void saveSettings({ target: c })} /></label>
+        <label class="field"><span>{t('myLanguage')}</span><LanguageSelect value={s.native} onChange={(c) => void saveSettings({ native: c })} /></label>
+        <label class="field"><span>{t('myGoal')}</span><input value={s.goal} placeholder={t('goalPlaceholder')} onChange={(e) => void saveSettings({ goal: (e.currentTarget as HTMLInputElement).value.trim() })} /></label>
+      </Page>
+    )
+  }
+  if (section === 'tutor') {
+    return (
+      <Page title="secTutorVoice" onBack={back}>
+        <label class="field"><span>{t('tutorName')}</span><input value={s.assistantName} onChange={(e) => void saveSettings({ assistantName: (e.currentTarget as HTMLInputElement).value.trim() || 'Preceptora' })} /></label>
+        <label class="field">
+          <span>{t('speechSpeed')} · {s.tts.rate.toFixed(1)}×</span>
+          <input type="range" min="0.5" max="1.5" step="0.1" value={s.tts.rate} onChange={(e) => void saveSettings({ tts: { ...s.tts, rate: Number((e.currentTarget as HTMLInputElement).value) } })} />
+        </label>
+        <div class="row-actions"><button class="ghost" onClick={() => void testVoice()}>{t('testVoice')}</button></div>
+      </Page>
+    )
+  }
+  if (section === 'ai') {
+    return <Page title="secProvider" onBack={back}><ProviderPicker /></Page>
+  }
+  if (section === 'data') {
+    return (
+      <Page title="secData" onBack={back}>
         <p class="muted">{t('dataBody')}</p>
         <div class="row-actions wrap">
           <button class="ghost" onClick={() => void exportData()}>{t('exportData')}</button>
           <button class="ghost" onClick={() => file.current?.click()}>{t('importData')}</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) void importData(f); (e.currentTarget as HTMLInputElement).value = '' }} />
-          <button class="ghost danger" onClick={() => void deleteAll()}>{t('deleteAll')}</button>
         </div>
-
-        <h3 class="sec">{t('secAbout')}</h3>
+        <div class="row-actions wrap"><button class="ghost danger" onClick={() => void deleteAll()}>{t('deleteAll')}</button></div>
+      </Page>
+    )
+  }
+  if (section === 'app') {
+    return (
+      <Page title="secApp" onBack={back}>
+        <label class="field">
+          <span>{t('appLanguage')}</span>
+          <select value={s.uiLang} onChange={(e) => void saveSettings({ uiLang: (e.currentTarget as HTMLSelectElement).value as 'pt-BR' | 'en' })}>
+            <option value="pt-BR">Português (Brasil)</option><option value="en">English</option>
+          </select>
+        </label>
         <p class="muted">{t('aboutBody')}</p>
         <div class="row-actions wrap">
           <a class="ghost link" href={REPO} target="_blank" rel="noopener noreferrer">{t('sourceCode')} ↗</a>
           <a class="ghost link" href={`${REPO}/blob/main/PRIVACY.md`} target="_blank" rel="noopener noreferrer">{t('privacy')} ↗</a>
         </div>
         <p class="muted small">{t('version')} {APP_VERSION}</p>
-        <div class="spacer" onClick={() => (tab.value = 'chat')} />
+      </Page>
+    )
+  }
+
+  const rows: [Section, Parameters<typeof Icon>[0]['name'], Key, string][] = [
+    ['study', 'book', 'secStudy', [langByCode(s.target).native, s.goal].filter(Boolean).join(' · ')],
+    ['tutor', 'mic', 'secTutorVoice', s.assistantName],
+    ['ai', 'key', 'secProvider', keyReady.value ? providerConfig().label : t('notConnected')],
+    ['data', 'download', 'secData', ''],
+    ['app', 'gear', 'secApp', s.uiLang === 'en' ? 'English' : 'Português (Brasil)'],
+  ]
+  return (
+    <section class="screen">
+      <header class="top"><div class="title"><b>{t('settingsTitle')}</b></div></header>
+      <div class="scroll pad-x">
+        <div class="menu">
+          {rows.map(([id, icon, label, value]) => (
+            <button key={id} class="menu-row" onClick={() => setSection(id)}>
+              <Icon name={icon} size={20} />
+              <span class="ml">{t(label)}</span>
+              {value ? <span class="mv">{value}</span> : null}
+              <Icon name="chev" size={18} />
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   )

@@ -20,6 +20,10 @@ export const streaming = signal('') // texto que esta chegando agora
 export const running = signal(false)
 export const keyReady = signal(false)
 export const historyOpen = signal(false)
+/** Painel de acoes rapidas (botao + da barra inferior). */
+export const quickOpen = signal(false)
+/** Pedido para a aba Notas: abrir direto uma nota nova. A tela consome e zera. */
+export const notesIntent = signal<'new' | null>(null)
 export const toast = signal<{ text: string; action?: { label: string; run: () => void } } | null>(null)
 /** Aumenta quando algo na memoria muda: a tela de progresso se atualiza. */
 export const memoryVersion = signal(0)
