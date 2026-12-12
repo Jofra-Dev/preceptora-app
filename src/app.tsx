@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { historyOpen, initApp, keyReady, notesIntent, quickOpen, send, tab, toast } from './app/state.ts'
 import type { Tab } from './app/state.ts'
+import { blocked, neighbour, slideDirection, swipeDirection } from './app/swipe.ts'
+import type { Point } from './app/swipe.ts'
 import { t } from './core/i18n.ts'
 import { loadSettings, saveSettings, settings } from './core/settings.ts'
 import { hideSplash, initNative } from './native.ts'
@@ -94,6 +96,40 @@ function Screen() {
 
 export function App() {
   const [ready, setReady] = useState(false)
+
+  // deslizar entre as abas; a animacao entra pelo lado de onde a nova aba "vem"
+  const swipeFrom = useRef<Point | null>(null)
+  const shownTab = useRef(tab.value)
+  const slide = useRef<'fwd' | 'back' | ''>('')
+  if (shownTab.current !== tab.value) {
+    slide.current = slideDirection(shownTab.current, tab.value)
+    shownTab.current = tab.value
+  }
+  const begin = (target: EventTarget | null, x: number, y: number) => {
+    swipeFrom.current = blocked(target as Element | null) ? null : { x, y, t: Date.now() }
+  }
+  // `mouse`: no preview de desenvolvimento arrastar o mouse tambem seleciona texto; la o deslize vale e a selecao e limpa
+  const finish = (x: number, y: number, mouse = false) => {
+    const from = swipeFrom.current
+    swipeFrom.current = null
+    if (!from || quickOpen.value || (!mouse && window.getSelection()?.toString())) return
+    const dir = swipeDirection(from, { x, y, t: Date.now() })
+    const next = dir ? neighbour(tab.value, dir) : null
+    if (next) {
+      historyOpen.value = false
+      tab.value = next
+      if (mouse) window.getSelection()?.removeAllRanges()
+    }
+  }
+  const swipeProps = {
+    onTouchStart: (e: TouchEvent) => (e.touches.length === 1 ? begin(e.target, e.touches[0].clientX, e.touches[0].clientY) : (swipeFrom.current = null)),
+    onTouchEnd: (e: TouchEvent) => finish(e.changedTouches[0].clientX, e.changedTouches[0].clientY),
+    // no computador (so no preview de desenvolvimento) o mouse tambem desliza, para dar para testar
+    ...(import.meta.env.DEV
+      ? { onMouseDown: (e: MouseEvent) => begin(e.target, e.clientX, e.clientY), onMouseUp: (e: MouseEvent) => finish(e.clientX, e.clientY, true) }
+      : {}),
+  }
+
   useEffect(() => {
     void (async () => {
       await loadSettings()
@@ -115,8 +151,8 @@ export function App() {
   if (!settings.value.onboarded) return <><Onboarding /><Toast /></>
   return (
     <div class="app">
-      <main>
-        <Screen />
+      <main {...swipeProps}>
+        <div key={tab.value} class={`tabview ${slide.current}`}><Screen /></div>
       </main>
       <Nav />
       <Toast />
