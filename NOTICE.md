@@ -36,3 +36,8 @@ The practice planner and the teaching/practice prompts take their ideas (one rea
 retrieval from an inactive state, interleaving, recall → discrimination → composition, a hint ladder, retesting misses, reading
 self-declared confidence) from the documented methodology of [LearnHarness](https://github.com/amosblomqvist/learnharness)
 (AGPL-3.0). The code and the prompt wording here are original; no LearnHarness source is included.
+
+## Built-in guides and quiz bank
+
+The guides in `src/knowledge/pack/` and the questions in `src/knowledge/quizbank.ts` were written for this project and are
+covered by its MIT license. They do not copy text from any other source.
