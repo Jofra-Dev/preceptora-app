@@ -4,6 +4,7 @@ import { t } from '../core/i18n.ts'
 import { overview } from '../learning/service.ts'
 import { daysUntil, struggling } from '../learning/srs.ts'
 import type { Topic } from '../learning/types.ts'
+import { HowYouLearn } from './HowYouLearn.tsx'
 
 type Overview = Awaited<ReturnType<typeof overview>>
 
@@ -77,6 +78,8 @@ export function ProgressView() {
 
         {p.strengths.length ? <><h3 class="sec">{t('strengths')}</h3><ul class="plain">{p.strengths.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
         {p.difficulties.length ? <><h3 class="sec">{t('difficulties')}</h3><ul class="plain">{p.difficulties.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
+
+        <HowYouLearn topics={ov.topics} />
       </div>
     </section>
   )

@@ -52,7 +52,7 @@ let dbName = NAME_DEFAULT
 let dbPromise: Promise<IDBPDatabase> | null = null
 
 export function getDb(): Promise<IDBPDatabase> {
-  dbPromise ??= openDB(dbName, 2, {
+  dbPromise ??= openDB(dbName, 3, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('kv')
@@ -65,6 +65,10 @@ export function getDb(): Promise<IDBPDatabase> {
         const msgs = db.createObjectStore('messages', { keyPath: 'id', autoIncrement: true })
         msgs.createIndex('chatId', 'chatId')
         db.createObjectStore('audio') // audio de ditado/pronuncia ja sintetizado (Blob), chave "exercicio:indice"
+      }
+      if (oldVersion < 3) {
+        // vetores (embeddings) dos trechos das notas: derivados, nunca entram no backup e podem ser refeitos
+        db.createObjectStore('chunks', { keyPath: 'id' }).createIndex('noteId', 'noteId')
       }
       if (oldVersion < 2) {
         const notes = db.createObjectStore('notes', { keyPath: 'id' })
@@ -185,6 +189,32 @@ export async function allNotes(): Promise<NoteRow[]> {
 }
 export async function deleteNote(id: string): Promise<void> {
   await (await getDb()).delete('notes', id)
+}
+
+// ---- vetores dos trechos (busca por significado) ----
+/** Vetor ja normalizado (comprimento 1) de um trecho. `h` identifica o texto + modelo: mudou, refaz. */
+export interface ChunkVec {
+  id: string // id do trecho: "<idDaNota>#<n>"
+  noteId: string
+  h: string
+  model: string
+  vec: Float32Array
+}
+export async function allChunkVecs(): Promise<ChunkVec[]> {
+  return (await getDb()).getAll('chunks')
+}
+export async function putChunkVecs(rows: ChunkVec[]): Promise<void> {
+  const tx = (await getDb()).transaction('chunks', 'readwrite')
+  for (const r of rows) await tx.store.put(r)
+  await tx.done
+}
+export async function deleteChunkVecs(ids: string[]): Promise<void> {
+  const tx = (await getDb()).transaction('chunks', 'readwrite')
+  for (const id of ids) await tx.store.delete(id)
+  await tx.done
+}
+export async function clearChunkVecs(): Promise<void> {
+  await (await getDb()).clear('chunks')
 }
 
 // ---- audio ja gerado ----

@@ -8,13 +8,14 @@ import { LANGUAGES, langByCode } from '../core/langs.ts'
 import { providerConfig, saveSettings, settings } from '../core/settings.ts'
 import { speak, ttsAvailable, voicesFor } from '../voice/tts.ts'
 import { Icon } from './icons.tsx'
+import { BrainSettings } from './BrainSettings.tsx'
 import { DebugPage } from './DebugPage.tsx'
 import { ProviderPicker } from './ProviderPicker.tsx'
 
 export const APP_VERSION = '0.1.0'
 const REPO = 'https://github.com/Jofra-Dev/preceptora-app'
 
-type Section = 'study' | 'tutor' | 'ai' | 'data' | 'app' | 'debug'
+type Section = 'study' | 'tutor' | 'ai' | 'brain' | 'data' | 'app' | 'debug'
 
 function LanguageSelect({ value, onChange }: { value: string; onChange: (code: string) => void }) {
   return (
@@ -98,6 +99,7 @@ export function SettingsView() {
   if (section === 'ai') {
     return <Page title="secProvider" onBack={back}><ProviderPicker /></Page>
   }
+  if (section === 'brain') return <BrainSettings onBack={back} />
   if (section === 'data') {
     return (
       <Page title="secData" onBack={back}>
@@ -136,6 +138,7 @@ export function SettingsView() {
     ['study', 'book', 'secStudy', [langByCode(s.target).native, s.goal].filter(Boolean).join(' · ')],
     ['tutor', 'mic', 'secTutorVoice', s.assistantName],
     ['ai', 'key', 'secProvider', keyReady.value ? providerConfig().label : t('notConnected')],
+    ['brain', 'graph', 'secBrain', s.embeddings.on ? t('brainValueOn') : t('brainValueOff')],
     ['data', 'download', 'secData', ''],
     ['app', 'gear', 'secApp', s.uiLang === 'en' ? 'English' : 'Português (Brasil)'],
   ]

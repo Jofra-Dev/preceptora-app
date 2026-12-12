@@ -1,4 +1,5 @@
-// Recuperacao para o agente: busca lexical nos trechos de todas as notas, com tres ajustes que usam o segundo cerebro:
+// Recuperacao para o agente: busca lexical (e, se a pessoa ligou, tambem por significado) nos trechos de todas as notas,
+// com tres ajustes que usam o segundo cerebro:
 // (1) notas ligadas a assuntos em que a pessoa tem dificuldade ganham peso; (2) no maximo 2 trechos por nota;
 // (3) um vizinho de 1 salto do melhor resultado entra junto, se tambem combinar com a pergunta.
 
@@ -8,6 +9,7 @@ import { struggling, localDate } from '../learning/srs.ts'
 import { Bm25 } from './bm25.ts'
 import { chunkNote } from './chunk.ts'
 import type { Chunk } from './chunk.ts'
+import { chunkHash, embedSetup, syncEmbeddings, vectorSearch } from './embed.ts'
 import { backlinks, extractLinks, norm, outlinks } from './notes.ts'
 
 export interface Hit {
@@ -45,12 +47,50 @@ async function load(): Promise<Index> {
 
 export function resetIndex(): void {
   cache = null
+  syncedFor = ''
+}
+
+let syncedFor = ''
+
+/** Com a busca por significado ligada, atualiza os vetores em segundo plano quando as notas mudaram (uma vez por mudanca). */
+function maybeSync(idx: Index, model: string): void {
+  const stamp = `${idx.sig}|${model}`
+  if (syncedFor === stamp) return
+  syncedFor = stamp
+  void syncEmbeddings().catch(() => {
+    syncedFor = '' // sem rede ou sem chave agora: tenta de novo na proxima busca
+  })
+}
+
+/**
+ * Busca por significado ligada: junta a lista lexical com a dos vetores pela posicao de cada trecho em cada uma (RRF), entao
+ * quem aparece bem nas duas sobe. Se nao ha vetores, a rede falhou ou a chave sumiu, a busca segue so com a lexical (nunca quebra).
+ */
+async function fuse(lexical: { id: string; score: number }[], query: string, idx: Index): Promise<{ id: string; score: number }[]> {
+  const setup = embedSetup()
+  if (!setup) return lexical
+  maybeSync(idx, setup.model)
+  let vec: { id: string; score: number; h: string }[]
+  try {
+    vec = await vectorSearch(query, 40)
+  } catch {
+    return lexical
+  }
+  // vetor de um trecho que mudou desde que foi calculado nao vale (o texto de hoje e outro)
+  vec = vec.filter((v) => {
+    const c = idx.chunks.get(v.id)
+    return !!c && v.h === chunkHash(setup.model, c)
+  })
+  if (!vec.length) return lexical
+  const rrf = new Map<string, number>()
+  for (const list of [lexical, vec]) list.forEach((x, i) => rrf.set(x.id, (rrf.get(x.id) ?? 0) + 1 / (60 + i)))
+  return [...rrf].map(([id, score]) => ({ id, score })).sort((a, b) => b.score - a.score)
 }
 
 export async function search(query: string, opts: { k?: number; today?: string } = {}): Promise<Hit[]> {
   const k = Math.max(1, Math.min(8, opts.k ?? 4))
   const idx = await load()
-  const raw = idx.bm25.search(query, 40)
+  const raw = await fuse(idx.bm25.search(query, 40), query, idx)
   if (!raw.length) return []
 
   // notas ligadas a assuntos que pedem atencao

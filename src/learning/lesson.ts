@@ -8,6 +8,8 @@ import { hash, rng } from '../core/rng.ts'
 import { QUIZ } from '../knowledge/quizbank.ts'
 import type { Q } from '../knowledge/quizbank.ts'
 import { search } from '../knowledge/retrieve.ts'
+import { MIN_SAMPLES, chooseFormat, formatStats, totalSamples } from './adapt.ts'
+import type { Format, FormatStat } from './adapt.ts'
 import * as L from './service.ts'
 import { localDate } from './srs.ts'
 import type { Exercise, Mode, Skill } from './types.ts'
@@ -71,11 +73,14 @@ export interface LessonStep {
   phrases?: string[]
 }
 
+type AudioFormat = Exclude<Format, 'mcq'>
+
 export interface LessonPlan {
   topic: string
   skill: Skill
   mode: Mode
   guides: string[] // titulos usados
+  pickedFormat: AudioFormat | null // formato de audio escolhido pela adaptacao (null = seguiu o padrao da camada de pratica)
   steps: LessonStep[]
 }
 
@@ -84,6 +89,7 @@ export interface LessonOptions {
   speak?: boolean // o aparelho fala (ditado)
   listen?: boolean // o aparelho ouve (pronuncia)
   explainIn?: 'pt' | 'en'
+  stats?: Record<Format, FormatStat> // para testes; por padrao sai do historico de revisoes
 }
 
 type Seen = Record<string, string>
@@ -135,20 +141,32 @@ export async function buildLesson(s: { name: string; skill: Skill; mode: Mode; d
   const speak = o.speak !== false && phrasePool.length >= 2
   const listen = o.listen !== false && phrasePool.length >= 2
   const steps: LessonStep[] = []
-  const dictation = (): void => void (speak ? steps.push({ kind: 'dictation', phrases: phrases(2) }) : steps.push(mcq(2)))
-  const pronunciation = (): void => void (listen ? steps.push({ kind: 'pronunciation', phrases: phrases(2) }) : steps.push(mcq(2)))
-  if (s.mode === 'composition') {
-    dictation()
-    pronunciation()
-    steps.push(mcq(3))
-  } else if (s.mode === 'discrimination') {
-    steps.push(mcq(4))
-    pronunciation()
-  } else {
-    steps.push(mcq(3))
-    dictation()
+  const audio = (f: AudioFormat): void => {
+    if (f === 'dictation' ? speak : listen) steps.push({ kind: f, phrases: phrases(2) })
+    else steps.push(mcq(2)) // o aparelho nao fala/ouve: o passo vira perguntas
   }
-  return { topic: s.name, skill: s.skill, mode: s.mode, guides: guides.map((g) => g.title), steps: steps.filter((x) => (x.questions?.length ?? 0) > 0 || (x.phrases?.length ?? 0) > 0) }
+
+  // Adaptacao: com historico suficiente, o formato de audio vem de uma amostragem (Thompson) sobre o que costuma funcionar para esta
+  // pessoa; sem historico, segue o padrao da camada de pratica. Nunca tira o quiz: ele e a recuperacao mais barata.
+  const stats = o.stats ?? formatStats(await db.allTopics())
+  const avail: AudioFormat[] = [...(speak ? (['dictation'] as const) : []), ...(listen ? (['pronunciation'] as const) : [])]
+  const picked = totalSamples(stats) >= MIN_SAMPLES && avail.length > 1 ? (chooseFormat(stats, avail, rnd) as AudioFormat) : null
+  const byMode: AudioFormat = s.mode === 'discrimination' ? 'pronunciation' : 'dictation'
+  const fmt = picked ?? (avail.includes(byMode) || !avail.length ? byMode : avail[0])
+  const other: AudioFormat = fmt === 'dictation' ? 'pronunciation' : 'dictation'
+
+  if (s.mode === 'composition') {
+    audio(fmt)
+    audio(other)
+    steps.push(mcq(3))
+  } else {
+    steps.push(mcq(s.mode === 'discrimination' ? 4 : 3))
+    audio(fmt)
+  }
+  return {
+    topic: s.name, skill: s.skill, mode: s.mode, guides: guides.map((g) => g.title), pickedFormat: picked,
+    steps: steps.filter((x) => (x.questions?.length ?? 0) > 0 || (x.phrases?.length ?? 0) > 0),
+  }
 }
 
 /**

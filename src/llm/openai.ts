@@ -63,6 +63,23 @@ export class OpenAiProvider implements Provider {
     return (j.data ?? []).map((m) => m.id).sort()
   }
 
+  /** Embeddings (/embeddings): um vetor por texto, na mesma ordem. Nem todo provedor tem (Anthropic, Groq e DeepSeek nao). */
+  async embed(inputs: string[], model: string, signal?: AbortSignal): Promise<number[][]> {
+    let res: Response
+    try {
+      res = await doFetch(this.url('/embeddings'), { method: 'POST', headers: this.headers(), body: JSON.stringify({ model, input: inputs }), signal })
+    } catch (e) {
+      throw networkError(e, this.config.label)
+    }
+    if (!res.ok) throw await failure(res, this.config.label)
+    const j = (await res.json()) as { data?: { index?: number; embedding?: number[] }[] }
+    const rows = [...(j.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    if (rows.length !== inputs.length || rows.some((r) => !Array.isArray(r.embedding) || !r.embedding.length)) {
+      throw new LLMError(`${this.config.label} devolveu embeddings inesperados (modelo "${model}"). Confira o nome do modelo.`)
+    }
+    return rows.map((r) => r.embedding as number[])
+  }
+
   async *stream(o: StreamOptions): AsyncGenerator<StreamEvent> {
     const body: Record<string, unknown> = {
       model: o.model, messages: toOpenAiMessages(o.system, o.messages), stream: true, stream_options: { include_usage: true },

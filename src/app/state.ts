@@ -8,6 +8,7 @@ import { t } from '../core/i18n.ts'
 import { providerConfig, settings } from '../core/settings.ts'
 import { chatgptState, loadState, tokenSource } from '../core/chatgptAuth.ts'
 import { getKey } from '../core/secrets.ts'
+import { embedSetup, syncEmbeddings } from '../knowledge/embed.ts'
 import { installPack } from '../knowledge/pack.ts'
 import { getLang } from '../learning/service.ts'
 import { makeProvider } from '../llm/presets.ts'
@@ -67,6 +68,7 @@ export async function newChat(): Promise<void> {
 
 export async function initApp(): Promise<void> {
   await installPack().catch(() => undefined) // guias embutidos; uma falha aqui nao pode impedir o app de abrir
+  if (embedSetup()) void syncEmbeddings().catch(() => undefined) // busca por significado ligada: poe os vetores em dia em segundo plano
   await refreshChats()
   await refreshKeyState()
   const last = chats.value[0]

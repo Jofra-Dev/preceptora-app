@@ -66,7 +66,7 @@ export async function restoreBackup(b: Backup): Promise<void> {
 
 export async function wipeAll(): Promise<void> {
   const db = await getDb()
-  for (const name of [...STORES, 'audio'] as const) await db.clear(name)
+  for (const name of [...STORES, 'audio', 'chunks'] as const) await db.clear(name)
   await Preferences.clear()
   await clearAllKeys()
   settings.value = { ...DEFAULTS }

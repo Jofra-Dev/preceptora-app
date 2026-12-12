@@ -7,7 +7,7 @@ import { resetIndex } from '../knowledge/retrieve.ts'
 import { GUIDE_BY_SKILL, buildLesson, createLessonExercises, examplePhrases, guidesFor } from './lesson.ts'
 import { planDay } from './path.ts'
 import * as L from './service.ts'
-import { localDate } from './srs.ts'
+import { localDate, newTopic } from './srs.ts'
 
 const lang = { target: 'en', targetName: 'English', native: 'pt-BR', nativeName: 'Brazilian Portuguese' }
 const STATION = { name: 'Code review phrasing', skill: 'writing' as const, mode: 'recall' as const, difficulty: 2 }
@@ -157,5 +157,78 @@ describe('createLessonExercises', () => {
     const topic = (await db.allTopics()).find((t) => t.name === 'Code review phrasing')!
     expect(topic.srs.last).toBe(localDate())
     expect(planDay(await db.allTopics()).stations.find((s) => s.id === topic.id)?.state).toBe('done')
+  })
+})
+
+describe('adaptacao na licao', () => {
+  const DAY = 86_400_000
+  const days = (n: number) => Array.from({ length: n }, (_, i) => `2026-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + ((i * 7) % 27)).padStart(2, '0')}`)
+
+  /** 6 assuntos em que o formato `good` costuma ser seguido de lembranca e o outro de falha. */
+  async function seedHistory(good: 'dictation' | 'pronunciation') {
+    const bad = good === 'dictation' ? 'pronunciation' : 'dictation'
+    const now = Date.now()
+    for (let i = 0; i < 6; i++) {
+      const t = newTopic(`Assunto ${i}`, 'grammar')
+      await db.putTopic({
+        ...t,
+        srs: {
+          ...t.srs,
+          history: [
+            { at: now - 20 * DAY, score: 0.8, kind: good }, { at: now - 14 * DAY, score: 0.9, kind: 'mcq' },
+            { at: now - 8 * DAY, score: 0.85, kind: bad }, { at: now - 2 * DAY, score: 0.4, kind: 'mcq' },
+          ],
+        },
+      })
+    }
+  }
+  const audioOf = (p: Awaited<ReturnType<typeof buildLesson>>) => p.steps.find((s) => s.kind === 'dictation' || s.kind === 'pronunciation')?.kind
+  async function picks(mode: 'recall' | 'discrimination' | 'composition', o: { speak?: boolean; listen?: boolean } = {}) {
+    const out = []
+    for (const today of days(40)) out.push(await buildLesson({ ...STATION, mode }, { today, ...o }))
+    return out
+  }
+  const share = (plans: Awaited<ReturnType<typeof buildLesson>>[], f: string) => plans.filter((p) => audioOf(p) === f).length / plans.length
+
+  it('sem historico, segue o padrao da camada de pratica (e nao marca escolha adaptativa)', async () => {
+    const a = await picks('discrimination')
+    expect(share(a, 'pronunciation')).toBe(1)
+    expect(a.every((p) => p.pickedFormat === null)).toBe(true)
+    expect(share(await picks('recall'), 'dictation')).toBe(1)
+  })
+
+  it('historico curto demais tambem nao muda nada', async () => {
+    const t = newTopic('Um so', 'grammar')
+    const now = Date.now()
+    await db.putTopic({ ...t, srs: { ...t.srs, history: [{ at: now - 9 * DAY, score: 0.9, kind: 'dictation' }, { at: now - 2 * DAY, score: 0.9, kind: 'mcq' }] } })
+    expect((await picks('discrimination')).every((p) => p.pickedFormat === null)).toBe(true)
+  })
+
+  it('com historico, passa a favorecer o formato que funciona para esta pessoa, contra o padrao da camada', async () => {
+    await seedHistory('dictation')
+    const d = await picks('discrimination') // o padrao seria pronuncia
+    expect(share(d, 'dictation')).toBeGreaterThan(0.85)
+    expect(d.every((p) => p.pickedFormat !== null)).toBe(true)
+
+    await db.resetDb()
+    resetIndex()
+    await installPack()
+    await seedHistory('pronunciation')
+    expect(share(await picks('recall'), 'pronunciation')).toBeGreaterThan(0.85) // o padrao seria ditado
+  })
+
+  it('o quiz continua sempre na licao e, na composicao, o formato escolhido vem primeiro', async () => {
+    await seedHistory('dictation')
+    for (const p of await picks('composition')) {
+      expect(p.steps.some((s) => s.kind === 'mcq')).toBe(true)
+      expect(p.steps[0].kind).toBe(p.pickedFormat)
+    }
+    for (const p of await picks('recall')) expect(p.steps[0].kind).toBe('mcq')
+  })
+
+  it('so um formato de audio disponivel: usa ele, sem escolher', async () => {
+    await seedHistory('dictation')
+    const only = await picks('discrimination', { speak: false }) // so da para ouvir (pronuncia), mesmo com a historia favorecendo o ditado
+    expect(only.every((p) => p.pickedFormat === null && audioOf(p) === 'pronunciation')).toBe(true)
   })
 })

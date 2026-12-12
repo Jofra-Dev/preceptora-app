@@ -196,6 +196,22 @@ a { color: var(--accent); }
 .pick button { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-weight: 600; font-size: 13.5px; }
 .pick button.on { color: var(--text); border-color: var(--accent-line); background: var(--accent-soft); }
 
+/* interruptor (ajustes) */
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; font-weight: 600; text-align: left; }
+.switch i { flex: none; position: relative; width: 46px; height: 28px; border-radius: 999px; background: var(--raised2); transition: background .18s; }
+.switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: transform .18s var(--ease), background .18s; }
+.switch.on i { background: var(--accent); }
+.switch.on i::after { transform: translateX(18px); background: var(--accent-ink); }
+.switch:disabled { opacity: .6; }
+
+/* como voce aprende (progresso) */
+.fmt { display: grid; grid-template-columns: 104px 1fr 74px; gap: 10px; align-items: center; padding: 8px 0; }
+.fmt-l { font-weight: 600; font-size: 14px; }
+.fmt-bar { height: 8px; border-radius: 4px; background: var(--raised2); overflow: hidden; }
+.fmt-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.fmt-v { text-align: right; font-weight: 700; font-size: 14px; }
+.fmt-v small { display: block; color: var(--dim); font-weight: 400; font-size: 11px; }
+
 /* ---------- lista de secoes (ajustes) ---------- */
 .top .gap { width: 44px; flex: none; }
 .menu { margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }

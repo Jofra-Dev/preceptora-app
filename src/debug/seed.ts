@@ -76,7 +76,7 @@ function buildTopic(s: Spec, today: string): Topic {
       reviews: s.reviews.length,
       lapses: s.lapses ?? 0,
       last: s.lastDaysAgo === null ? null : addDays(today, -s.lastDaysAgo),
-      history: [...s.reviews].sort((a, b) => b - a).map((ago, i) => ({ at: at(ago, 8 + (i % 6)), score: SCORES[(i + s.name.length) % SCORES.length], kind: 'review' })),
+      history: [...s.reviews].sort((a, b) => b - a).map((ago, i) => ({ at: at(ago, 8 + (i % 6)), score: SCORES[(i + s.name.length) % SCORES.length], kind: (['mcq', 'dictation', 'pronunciation'] as const)[(i + s.name.length) % 3] })),
     },
   }
 }

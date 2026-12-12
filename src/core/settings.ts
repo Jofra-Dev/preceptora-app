@@ -18,11 +18,13 @@ export interface Settings {
   /** Alteracoes feitas pela pessoa sobre os provedores prontos (endereco, modelo, lista de modelos). */
   providers: Record<string, Partial<Pick<ProviderConfig, 'baseUrl' | 'model' | 'models'>>>
   tts: { engine: 'device'; rate: number }
+  /** Busca por significado (opcional, desligada por padrao): manda o texto das notas ao provedor escolhido para calcular os vetores. */
+  embeddings: { on: boolean; providerId: string; model: string }
 }
 
 export const DEFAULTS: Settings = {
   onboarded: false, uiLang: 'pt-BR', native: 'pt-BR', target: 'en', goal: '', assistantName: 'Preceptora',
-  providerId: 'openrouter', providers: {}, tts: { engine: 'device', rate: 1 },
+  providerId: 'openrouter', providers: {}, tts: { engine: 'device', rate: 1 }, embeddings: { on: false, providerId: 'openai', model: '' },
 }
 
 const KEY = 'preceptora.settings'
@@ -37,7 +39,10 @@ function apply(s: Settings): void {
 export async function loadSettings(): Promise<Settings> {
   try {
     const { value } = await Preferences.get({ key: KEY })
-    if (value) settings.value = { ...DEFAULTS, ...JSON.parse(value), tts: { ...DEFAULTS.tts, ...(JSON.parse(value).tts ?? {}) } }
+    if (value) {
+      const saved = JSON.parse(value)
+      settings.value = { ...DEFAULTS, ...saved, tts: { ...DEFAULTS.tts, ...(saved.tts ?? {}) }, embeddings: { ...DEFAULTS.embeddings, ...(saved.embeddings ?? {}) } }
+    }
   } catch {
     /* primeira vez ou dado corrompido: usa os padroes */
   }
