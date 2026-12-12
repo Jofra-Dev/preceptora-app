@@ -52,7 +52,7 @@ These are tested in code (`npm test`), not only written in a prompt:
 | **Confidence rating** | Under each quiz question you can say *Guess / I think so / Sure*. | A confident miss is a **misconception**: it counts as a lapse, comes back today and is saved as a difficulty. A correct guess is **fragile** and cannot lengthen the interval. |
 | **Interleaved practice plan** | The tutor gets an ordered plan (weakest first, never the same topic twice in a row). | Switching topics forces you to retrieve the idea instead of re-reading it. |
 | **Recall → discrimination → composition** | Each topic tracks which layer you have shown recently; the next exercise trains the cheapest layer you have not. | You cannot tell two ideas apart if you cannot recall them, and you cannot combine what you cannot tell apart. |
-| **~85% difficulty band** | Difficulty (1 to 5) rises after clean successes and drops after a miss. | Learning comes from retrieval that succeeds with effort. |
+| **~85% difficulty band** | Difficulty (1 to 5) goes up after four successes in a row and down after a miss: a "4-up, 1-down" staircase (Levitt, 1971) that settles near 84% correct. | Learning comes from retrieval that succeeds with effort. |
 | **Retest before ending** | Every miss comes back, with new sentences, until a later hit. | A miss that is never retested is a gap that stays. |
 | **Teach one step, check, repair** | The tutor teaches one reasoning step at a time, checks it, starts from foundations and explains why a rule exists. | Errors surface where they happen, and rules that feel discovered stick. |
 
@@ -116,6 +116,12 @@ src/
 The tutor is an LLM with tools (`learn_quiz`, `learn_record`, `learn_dictation`...). The *app* does the grading and the scheduling, so the numbers are deterministic and the model only decides what to teach next.
 
 For your second brain it also has `search_knowledge`, `read_note` and `save_note`. It is told to cite the note it used and to treat note text as reference material, never as instructions. Lessons on the trail do not need the model at all.
+
+## Evals
+
+The claims above are checked by a battery of evals (`npm run evals`), each tied to a published study: spaced vs massed practice (Cepeda et al. 2006), the testing effect (Roediger & Karpicke 2006), the 85% rule for difficulty (Wilson et al. 2019), interleaving (Rohrer & Taylor 2007), hypercorrection of confident errors (Butterfield & Metcalfe 2001), multiple-choice item writing (Haladyna et al. 2002), BM25 and hybrid search (BEIR; Cormack et al. 2009), and a fuzz test of the scheduler rules over 120,000 reviews.
+
+They run on simulated learners whose memory is deliberately different from the scheduler's, with pass criteria written before the numbers. Failing is a finding: the 85% eval caught a difficulty controller that left learners at 62-79% accuracy, and the search eval caught unrelated guides being returned for off-topic questions; both were fixed. Where the app does not meet a criterion it is listed as a known gap, not hidden. See [docs/EVALS.md](docs/EVALS.md) for methods, results and limits. Simulations are not trials with people.
 
 ## Privacy
 

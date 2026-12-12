@@ -29,3 +29,6 @@ dist-ssr
 keystore.properties
 .env
 .env.*
+
+# Resultados gerados pelas avaliacoes (npm run evals); docs/EVALS.md e o relatorio versionado
+evals/results/
