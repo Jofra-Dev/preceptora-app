@@ -6,13 +6,15 @@ import { planDay } from '../learning/path.ts'
 import type { DayPlan, Station } from '../learning/path.ts'
 import { overview } from '../learning/service.ts'
 import type { Skill } from '../learning/types.ts'
+import { Doodle, RoughDefs, blobPath } from './doodles.tsx'
+import type { DoodleName } from './doodles.tsx'
 import { Icon } from './icons.tsx'
+import { CURRENT_R, NODE_R, W, curve, labelBox, landmarkAt, nodeX, nodeY, trailHeight } from './trailGeometry.ts'
 
-type IconName = Parameters<typeof Icon>[0]['name']
-
-const SKILL: Record<Skill, [IconName, Key]> = {
-  conversation: ['chat', 'conversation'], writing: ['note', 'written'], pronunciation: ['mic', 'pronunciation'], listening: ['headphones', 'skListening'],
-  vocabulary: ['book', 'skVocabulary'], grammar: ['target', 'skGrammar'], reading: ['book', 'skReading'],
+// o desenho de cada estacao vem da habilidade que ela treina
+const SKILL: Record<Skill, [DoodleName, Key]> = {
+  conversation: ['bubbles', 'conversation'], writing: ['notepad', 'written'], pronunciation: ['mic', 'pronunciation'], listening: ['headphones', 'skListening'],
+  vocabulary: ['book', 'skVocabulary'], grammar: ['signpost', 'skGrammar'], reading: ['page', 'skReading'],
 }
 
 const SCENARIOS: Key[] = ['scnStandup', 'scnReview', 'scnBug', 'scnIncident', 'scnInterview', 'scnPlanning']
@@ -28,24 +30,22 @@ async function go(prompt: string, fresh = false): Promise<void> {
   void send(prompt)
 }
 
-// geometria da trilha: 360 de largura, uma estacao a cada 132, em ondas suaves
-const W = 360
-const STEP = 132
-const TOP = 56
-const point = (i: number) => ({ x: W / 2 + Math.round(Math.sin(i * 1.15) * 78), y: TOP + i * STEP })
-
-function curve(from: number, to: number): string {
-  let d = ''
-  for (let i = from; i <= to; i++) {
-    const p = point(i)
-    if (i === from) d = `M ${p.x} ${p.y}`
-    else {
-      const q = point(i - 1)
-      const my = (q.y + p.y) / 2
-      d += ` C ${q.x} ${my}, ${p.x} ${my}, ${p.x} ${p.y}`
-    }
-  }
-  return d
+/** O no da estacao: circulo de marcador (duas passadas) com o desenho da habilidade dentro. */
+function NodeArt({ size, state, seed, icon }: { size: number; state: Station['state']; seed: number; icon: DoodleName }) {
+  const c = size / 2
+  const r = c - 5
+  const current = state === 'current'
+  const ink = current ? 'var(--bg)' : state === 'todo' ? 'var(--muted)' : 'var(--text)'
+  const k = (size * 0.64) / 64
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+      <g filter="url(#rough)">
+        <path d={blobPath(c, c, r, seed * 3 + 1)} fill={current ? 'var(--accent)' : 'var(--bg)'} stroke={current ? 'var(--text)' : ink} stroke-width="3.4" stroke-linejoin="round" />
+        <path d={blobPath(c, c, r + 2, seed * 3 + 2, 0.07)} fill="none" stroke={current ? 'var(--text)' : ink} stroke-width="1.6" opacity=".55" />
+        <Doodle name={icon} x={c - 32 * k} y={c - 32 * k} size={64 * k} ink={ink} accent={current ? 'var(--text)' : 'var(--accent)'} width={3.2 / k > 4 ? 4 : 3.2 / k} />
+      </g>
+    </svg>
+  )
 }
 
 function Trail({ stations, onStart }: { stations: Station[]; onStart: (s: Station) => void }) {
@@ -53,27 +53,47 @@ function Trail({ stations, onStart }: { stations: Station[]; onStart: (s: Statio
   if (!n) return null
   const cur = stations.findIndex((s) => s.state === 'current')
   const reached = cur < 0 ? n - 1 : cur
-  const height = TOP + (n - 1) * STEP + 96
+  const finished = cur < 0
+  const goal = labelBox(n)
   return (
-    <div class="trail" style={{ height: `${height}px` }}>
-      <svg class="trail-svg" width={W} height={height} viewBox={`0 0 ${W} ${height}`} aria-hidden="true">
-        {n > 1 ? <path class="tr-bg" d={curve(0, n - 1)} /> : null}
-        {reached > 0 ? <path class="tr-done" d={curve(0, reached)} /> : null}
+    <div class="trail" style={{ height: `${trailHeight(n)}px` }}>
+      <svg class="trail-svg" width={W} height={trailHeight(n)} viewBox={`0 0 ${W} ${trailHeight(n)}`} aria-hidden="true">
+        <g filter="url(#rough)">
+          {n > 0 ? <path class="tr-bg" d={curve(0, n)} /> : null}
+          {reached > 0 ? <path class="tr-done" d={curve(0, reached)} /> : null}
+          {stations.map((_, i) => {
+            const m = landmarkAt(i)
+            return <Doodle key={i} name={m.name} x={m.x - m.size / 2} y={m.y - m.size / 2} size={m.size} width={2.6} ink="var(--text)" accent="var(--accent)" />
+          })}
+          <Doodle name="chest" x={nodeX(n) - 60} y={nodeY(n) - 60} size={120} width={2.4} accent="var(--accent)" />
+          <path class="spark" d={`M ${nodeX(n) - 62} ${nodeY(n) - 34} l 10 8 M ${nodeX(n) - 70} ${nodeY(n) - 10} h 12 M ${nodeX(n) + 52} ${nodeY(n) - 40} l -9 8 M ${nodeX(n) + 58} ${nodeY(n) - 14} h -11`} />
+        </g>
       </svg>
+
       {stations.map((s, i) => {
-        const p = point(i)
+        const r = s.state === 'current' ? CURRENT_R : NODE_R
         const [icon, label] = SKILL[s.skill]
+        const box = labelBox(i)
         return (
-          <div key={s.id} class="st" style={{ left: `${p.x}px`, top: `${p.y}px` }}>
-            {s.state === 'current' ? <span class={`st-bubble ${p.x < W / 2 ? 'right' : 'left'}`}>{t('start')}</span> : null}
-            <button class={`st-node ${s.state}`} aria-label={s.name} onClick={() => onStart(s)}>
-              <Icon name={s.state === 'done' ? 'check' : icon} size={s.state === 'current' ? 30 : 26} />
+          <div key={s.id}>
+            <button class={`st-node ${s.state}`} style={{ left: `${nodeX(i) - r}px`, top: `${nodeY(i) - r}px`, width: `${r * 2}px`, height: `${r * 2}px` }} aria-label={s.name} onClick={() => onStart(s)}>
+              <NodeArt size={r * 2} state={s.state} seed={i + 1} icon={icon} />
+              <span class="st-num">{i + 1}</span>
+              {s.state === 'done' ? <span class="st-check"><Icon name="check" size={14} /></span> : null}
             </button>
-            <span class="st-name">{s.name}</span>
-            <span class="st-sub">{t(label)}</span>
+            <div class={`st-label ${s.state}`} style={{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px` }} onClick={() => onStart(s)}>
+              <span class="st-name" style={{ transform: `rotate(${i % 2 ? 1 : -1.2}deg)` }}>{s.name}</span>
+              <span class="st-sub">{t(label)}</span>
+              {s.state === 'current' ? <span class="st-bubble">{t('start')}</span> : null}
+            </div>
           </div>
         )
       })}
+
+      <div class={`st-label goal ${finished ? 'finished' : ''}`} style={{ left: `${goal.left}px`, top: `${goal.top}px`, width: `${goal.width}px` }}>
+        <span class="st-name" style={{ transform: 'rotate(-1deg)' }}>{t('todayGoalTitle')}</span>
+        <span class="st-sub">{t('todayGoalSub', { n })}</span>
+      </div>
     </div>
   )
 }
@@ -83,10 +103,12 @@ function DayRing({ done, total }: { done: number; total: number }) {
   const c = 2 * Math.PI * r
   const f = total ? Math.min(1, done / total) : 0
   return (
-    <svg class="day-ring" width="60" height="60" viewBox="0 0 60 60" aria-hidden="true">
-      <circle cx="30" cy="30" r={r} fill="none" stroke="var(--raised2)" stroke-width="6" />
-      <circle cx="30" cy="30" r={r} fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray={`${c * f} ${c}`} transform="rotate(-90 30 30)" />
-      <text x="30" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">{done}</text>
+    <svg class="day-ring" width="62" height="62" viewBox="0 0 62 62" aria-hidden="true">
+      <g filter="url(#rough)">
+        <circle cx="31" cy="31" r={r} fill="none" stroke="var(--text)" stroke-opacity=".28" stroke-width="5.5" />
+        <circle cx="31" cy="31" r={r} fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray={`${c * f} ${c}`} transform="rotate(-90 31 31)" />
+      </g>
+      <text x="31" y="38" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor" class="hand">{done}</text>
     </svg>
   )
 }
@@ -105,26 +127,27 @@ export function TodayView() {
 
   return (
     <section class="screen">
+      <RoughDefs />
       <header class="top"><div class="title"><b>{t('todayTitle')}</b></div></header>
       <div class="scroll pad-x">
         <div class="day-card">
           <DayRing done={plan.done} total={plan.total} />
           <div class="day-text">
-            <b>{t('todayPath')}</b>
-            <span class="muted">{plan.total ? t(finished ? 'todayGoalDone' : 'todayProgress', { done: plan.done, total: plan.total }) : t('emptyTitle')}</span>
-            {goal ? <span class="small muted day-goal">{goal}</span> : null}
+            <b class="hand">{t('todayPath')}</b>
+            <span class="muted hand">{plan.total ? t(finished ? 'todayGoalDone' : 'todayProgress', { done: plan.done, total: plan.total }) : t('emptyTitle')}</span>
+            {goal ? <span class="small muted day-goal hand">{goal}</span> : null}
           </div>
-          <span class={`streak ${plan.streak ? 'on' : ''}`}><Icon name="flame" size={16} />{plan.streak ? t('todayStreak', { n: plan.streak }) : t('todayStreakNone')}</span>
+          <span class={`streak hand ${plan.streak ? 'on' : ''}`}><Icon name="flame" size={16} />{plan.streak ? t('todayStreak', { n: plan.streak }) : t('todayStreakNone')}</span>
         </div>
 
         {plan.total ? <Trail stations={plan.stations} onStart={start} /> : <Trail stations={[levelCheck]} onStart={() => void go(t('promptAssess'))} />}
 
-        <h3 class="sec">{t('todayScenarios')}</h3>
+        <h3 class="sec hand">{t('todayScenarios')}</h3>
         <div class="scn-grid">
           {SCENARIOS.map((k) => (
             <button key={k} class="scn" onClick={() => void go(t('promptScenario', { scenario: t(k) }), true)}>
-              <b>{t(k)}</b>
-              <span class="small muted">{t('todayRoleplay')}</span>
+              <b class="hand">{t(k)}</b>
+              <span class="small muted hand">{t('todayRoleplay')}</span>
             </button>
           ))}
         </div>
