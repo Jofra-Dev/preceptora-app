@@ -151,6 +151,35 @@ a { color: var(--accent); }
 .row-actions.wrap { margin-top: 10px; }
 .probe { font-size: 13px; } .probe.ok { color: var(--ok); } .probe.fail { color: var(--err); word-break: break-word; }
 
+/* ---------- hoje: trilha ---------- */
+.day-card { margin-top: 8px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 14px 16px; }
+.day-ring { flex: none; color: var(--text); }
+.day-text { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 2px; }
+.day-goal { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.streak { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--dim); background: var(--hover); padding: 6px 12px; border-radius: 999px; }
+.streak.on { color: var(--accent); background: var(--accent-soft); }
+.trail { position: relative; width: 360px; max-width: 100%; margin: 18px auto 0; }
+.trail-svg { position: absolute; left: 0; top: 0; }
+.tr-bg, .tr-done { fill: none; stroke-linecap: round; }
+.tr-bg { stroke: var(--raised2); stroke-width: 6; }
+.tr-done { stroke: var(--accent); stroke-width: 6; opacity: .55; }
+.st { position: absolute; width: 150px; transform: translate(-50%, -32px); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.st-node { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); background: var(--card); color: var(--muted); transition: transform .12s; }
+.st-node:active { transform: scale(.94); }
+.st-node.done { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.st-node.current { width: 76px; height: 76px; margin: -6px 0; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.st-bubble { position: absolute; top: 20px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 5px 12px; border-radius: 12px; }
+.st-bubble.right { left: calc(50% + 52px); }
+.st-bubble.left { right: calc(50% + 52px); }
+.st-bubble::after { content: ''; position: absolute; top: 50%; width: 10px; height: 10px; background: var(--text); transform: translateY(-50%) rotate(45deg); border-radius: 2px; }
+.st-bubble.right::after { left: -4px; }
+.st-bubble.left::after { right: -4px; }
+.st-name { margin-top: 10px; font-size: 13.5px; font-weight: 700; line-height: 1.2; background: var(--bg); padding: 1px 6px; border-radius: 8px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.st-sub { font-size: 11.5px; color: var(--muted); background: var(--bg); padding: 0 6px; border-radius: 8px; }
+.scn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scn { text-align: left; display: flex; flex-direction: column; gap: 2px; min-height: 68px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+.scn:active { background: var(--raised); }
+.scn b { font-size: 14px; line-height: 1.25; }
 /* ---------- lista de secoes (ajustes) ---------- */
 .top .gap { width: 44px; flex: none; }
 .menu { margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }

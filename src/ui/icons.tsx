@@ -26,6 +26,7 @@ const P: Record<string, string> = {
   headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5zM20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
   repeat: '<path d="M20 11a8 8 0 0 0-14-4M4 4v4h4M4 13a8 8 0 0 0 14 4M20 20v-4h-4"/>',
   target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+  flame: '<path d="M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 .9-3.4 2.2-4.5.1 1.8 1 2.8 2.3 3C10.8 9 11 6 12 3z"/>',
   today: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>',
   graph: '<circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.3 8l2.6 7.7M15.8 7.7L13 15.6M8.5 7.2l6.9-.9"/>',
 }

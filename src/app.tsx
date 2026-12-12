@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { historyOpen, initApp, keyReady, notesIntent, quickOpen, send, tab, toast } from './app/state.ts'
 import type { Tab } from './app/state.ts'
 import { t } from './core/i18n.ts'
-import { loadSettings, settings } from './core/settings.ts'
+import { loadSettings, saveSettings, settings } from './core/settings.ts'
 import { hideSplash, initNative } from './native.ts'
 import { ChatView } from './ui/ChatView.tsx'
 import { Icon } from './ui/icons.tsx'
@@ -10,7 +10,7 @@ import { NotesView } from './ui/Notes.tsx'
 import { Onboarding } from './ui/Onboarding.tsx'
 import { ProgressView } from './ui/Progress.tsx'
 import { SettingsView } from './ui/Settings.tsx'
-import { Soon } from './ui/Soon.tsx'
+import { TodayView } from './ui/Today.tsx'
 
 function Toast() {
   const v = toast.value
@@ -84,7 +84,7 @@ function Nav() {
 
 function Screen() {
   switch (tab.value) {
-    case 'today': return <Soon icon="today" title="todayTitle" body="todaySoon" />
+    case 'today': return <TodayView />
     case 'notes': return <NotesView />
     case 'progress': return <ProgressView />
     case 'settings': return <SettingsView />
@@ -97,7 +97,15 @@ export function App() {
   useEffect(() => {
     void (async () => {
       await loadSettings()
-      if (settings.value.onboarded) await initApp()
+      // so no preview de desenvolvimento: ?demo pula o onboarding e entra com dados de exemplo
+      if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo') && !settings.value.onboarded) await saveSettings({ onboarded: true })
+      if (settings.value.onboarded) {
+        await initApp()
+        if (import.meta.env.DEV) {
+          const { autoSeed } = await import('./debug/seed.ts')
+          if (await autoSeed()) await initApp()
+        }
+      }
       await initNative()
       setReady(true)
       hideSplash()

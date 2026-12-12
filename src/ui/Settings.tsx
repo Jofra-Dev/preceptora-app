@@ -8,12 +8,13 @@ import { LANGUAGES, langByCode } from '../core/langs.ts'
 import { providerConfig, saveSettings, settings } from '../core/settings.ts'
 import { speak, ttsAvailable, voicesFor } from '../voice/tts.ts'
 import { Icon } from './icons.tsx'
+import { DebugPage } from './DebugPage.tsx'
 import { ProviderPicker } from './ProviderPicker.tsx'
 
 export const APP_VERSION = '0.1.0'
 const REPO = 'https://github.com/Jofra-Dev/preceptora-app'
 
-type Section = 'study' | 'tutor' | 'ai' | 'data' | 'app'
+type Section = 'study' | 'tutor' | 'ai' | 'data' | 'app' | 'debug'
 
 function LanguageSelect({ value, onChange }: { value: string; onChange: (code: string) => void }) {
   return (
@@ -129,7 +130,9 @@ export function SettingsView() {
     )
   }
 
-  const rows: [Section, Parameters<typeof Icon>[0]['name'], Key, string][] = [
+  if (import.meta.env.DEV && section === 'debug') return <DebugPage onBack={back} />
+
+  const rows: [Section,Parameters<typeof Icon>[0]['name'], Key, string][] = [
     ['study', 'book', 'secStudy', [langByCode(s.target).native, s.goal].filter(Boolean).join(' · ')],
     ['tutor', 'mic', 'secTutorVoice', s.assistantName],
     ['ai', 'key', 'secProvider', keyReady.value ? providerConfig().label : t('notConnected')],
@@ -149,6 +152,14 @@ export function SettingsView() {
               <Icon name="chev" size={18} />
             </button>
           ))}
+          {import.meta.env.DEV ? (
+            <button class="menu-row" onClick={() => setSection('debug')}>
+              <Icon name="alert" size={20} />
+              <span class="ml">Debug</span>
+              <span class="mv">dev only</span>
+              <Icon name="chev" size={18} />
+            </button>
+          ) : null}
         </div>
       </div>
     </section>

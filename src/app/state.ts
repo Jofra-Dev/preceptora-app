@@ -13,7 +13,7 @@ import { getLang } from '../learning/service.ts'
 import { makeProvider } from '../llm/presets.ts'
 
 export type Tab = 'today' | 'chat' | 'notes' | 'progress' | 'settings'
-export const tab = signal<Tab>('chat')
+export const tab = signal<Tab>('today')
 export const chats = signal<ChatRow[]>([])
 export const activeChat = signal<string | null>(null)
 export const messages = signal<StoredMessage[]>([])
@@ -70,7 +70,11 @@ export async function initApp(): Promise<void> {
   await refreshChats()
   await refreshKeyState()
   const last = chats.value[0]
-  if (last) await openChat(last.id)
+  if (last) {
+    const keep = tab.value // abrir a ultima conversa nao deve tirar a pessoa da tela em que ela esta
+    await openChat(last.id)
+    tab.value = keep
+  }
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
