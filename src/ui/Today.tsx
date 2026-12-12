@@ -30,19 +30,24 @@ async function go(prompt: string, fresh = false): Promise<void> {
   void send(prompt)
 }
 
-/** O no da estacao: circulo de marcador (duas passadas) com o desenho da habilidade dentro. */
+/**
+ * O no da estacao: um circulo de caneta com o desenho da habilidade dentro. As cores seguem o resto do app
+ * (feita = acento suave, atual = acento cheio, por fazer = cartao com contorno discreto).
+ */
 function NodeArt({ size, state, seed, icon }: { size: number; state: Station['state']; seed: number; icon: DoodleName }) {
   const c = size / 2
-  const r = c - 5
-  const current = state === 'current'
-  const ink = current ? 'var(--bg)' : state === 'todo' ? 'var(--muted)' : 'var(--text)'
-  const k = (size * 0.64) / 64
+  const r = c - 4
+  const k = (size * 0.62) / 64
+  const look =
+    state === 'current' ? { fill: 'var(--accent)', line: 'var(--accent)', ink: 'var(--accent-ink)', accent: 'var(--accent-ink)' }
+    : state === 'done' ? { fill: 'var(--accent-soft)', line: 'var(--accent)', ink: 'var(--accent)', accent: 'var(--accent)' }
+    : { fill: 'var(--card)', line: 'var(--dim)', ink: 'var(--muted)', accent: 'var(--muted)' }
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
       <g filter="url(#rough)">
-        <path d={blobPath(c, c, r, seed * 3 + 1)} fill={current ? 'var(--accent)' : 'var(--bg)'} stroke={current ? 'var(--text)' : ink} stroke-width="3.4" stroke-linejoin="round" />
-        <path d={blobPath(c, c, r + 2, seed * 3 + 2, 0.07)} fill="none" stroke={current ? 'var(--text)' : ink} stroke-width="1.6" opacity=".55" />
-        <Doodle name={icon} x={c - 32 * k} y={c - 32 * k} size={64 * k} ink={ink} accent={current ? 'var(--text)' : 'var(--accent)'} width={3.2 / k > 4 ? 4 : 3.2 / k} />
+        <path d={blobPath(c, c, r, seed * 3 + 1)} fill={look.fill} stroke={look.line} stroke-width="2.6" stroke-linejoin="round" />
+        <path d={blobPath(c, c, r + 1.5, seed * 3 + 2, 0.06)} fill="none" stroke={look.line} stroke-width="1.2" opacity=".35" />
+        <Doodle name={icon} x={c - 32 * k} y={c - 32 * k} size={64 * k} ink={look.ink} accent={look.accent} width={Math.min(4, 2.8 / k)} />
       </g>
     </svg>
   )
@@ -59,14 +64,15 @@ function Trail({ stations, onStart }: { stations: Station[]; onStart: (s: Statio
     <div class="trail" style={{ height: `${trailHeight(n)}px` }}>
       <svg class="trail-svg" width={W} height={trailHeight(n)} viewBox={`0 0 ${W} ${trailHeight(n)}`} aria-hidden="true">
         <g filter="url(#rough)">
-          {n > 0 ? <path class="tr-bg" d={curve(0, n)} /> : null}
+          <path class="tr-bg" d={curve(0, n)} />
           {reached > 0 ? <path class="tr-done" d={curve(0, reached)} /> : null}
-          {stations.map((_, i) => {
-            const m = landmarkAt(i)
-            return <Doodle key={i} name={m.name} x={m.x - m.size / 2} y={m.y - m.size / 2} size={m.size} width={2.6} ink="var(--text)" accent="var(--accent)" />
-          })}
-          <Doodle name="chest" x={nodeX(n) - 60} y={nodeY(n) - 60} size={120} width={2.4} accent="var(--accent)" />
-          <path class="spark" d={`M ${nodeX(n) - 62} ${nodeY(n) - 34} l 10 8 M ${nodeX(n) - 70} ${nodeY(n) - 10} h 12 M ${nodeX(n) + 52} ${nodeY(n) - 40} l -9 8 M ${nodeX(n) + 58} ${nodeY(n) - 14} h -11`} />
+          <g opacity=".5">
+            {stations.map((_, i) => {
+              const m = landmarkAt(i)
+              return <Doodle key={i} name={m.name} x={m.x - m.size / 2} y={m.y - m.size / 2} size={m.size} width={2.4} ink="var(--muted)" accent="var(--muted)" />
+            })}
+          </g>
+          <Doodle name="chest" x={nodeX(n) - 60} y={nodeY(n) - 60} size={120} width={2.4} ink="var(--muted)" accent="var(--accent)" />
         </g>
       </svg>
 
@@ -78,37 +84,35 @@ function Trail({ stations, onStart }: { stations: Station[]; onStart: (s: Statio
           <div key={s.id}>
             <button class={`st-node ${s.state}`} style={{ left: `${nodeX(i) - r}px`, top: `${nodeY(i) - r}px`, width: `${r * 2}px`, height: `${r * 2}px` }} aria-label={s.name} onClick={() => onStart(s)}>
               <NodeArt size={r * 2} state={s.state} seed={i + 1} icon={icon} />
-              <span class="st-num">{i + 1}</span>
-              {s.state === 'done' ? <span class="st-check"><Icon name="check" size={14} /></span> : null}
+              {s.state === 'done' ? <span class="st-check"><Icon name="check" size={13} /></span> : null}
             </button>
             <div class={`st-label ${s.state}`} style={{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px` }} onClick={() => onStart(s)}>
-              <span class="st-name" style={{ transform: `rotate(${i % 2 ? 1 : -1.2}deg)` }}>{s.name}</span>
+              <span class="st-name">{s.name}</span>
               <span class="st-sub">{t(label)}</span>
-              {s.state === 'current' ? <span class="st-bubble">{t('start')}</span> : null}
+              {s.state === 'current' ? <span class="st-start">{t('start')}</span> : null}
             </div>
           </div>
         )
       })}
 
       <div class={`st-label goal ${finished ? 'finished' : ''}`} style={{ left: `${goal.left}px`, top: `${goal.top}px`, width: `${goal.width}px` }}>
-        <span class="st-name" style={{ transform: 'rotate(-1deg)' }}>{t('todayGoalTitle')}</span>
+        <span class="st-name">{t('todayGoalTitle')}</span>
         <span class="st-sub">{t('todayGoalSub', { n })}</span>
       </div>
     </div>
   )
 }
 
+/** Mesmo anel do Progresso: traco limpo, sem tremido. */
 function DayRing({ done, total }: { done: number; total: number }) {
   const r = 24
   const c = 2 * Math.PI * r
   const f = total ? Math.min(1, done / total) : 0
   return (
-    <svg class="day-ring" width="62" height="62" viewBox="0 0 62 62" aria-hidden="true">
-      <g filter="url(#rough)">
-        <circle cx="31" cy="31" r={r} fill="none" stroke="var(--text)" stroke-opacity=".28" stroke-width="5.5" />
-        <circle cx="31" cy="31" r={r} fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray={`${c * f} ${c}`} transform="rotate(-90 31 31)" />
-      </g>
-      <text x="31" y="38" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor" class="hand">{done}</text>
+    <svg class="day-ring" width="60" height="60" viewBox="0 0 60 60" aria-hidden="true">
+      <circle cx="30" cy="30" r={r} fill="none" stroke="var(--raised2)" stroke-width="6" />
+      <circle cx="30" cy="30" r={r} fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray={`${c * f} ${c}`} transform="rotate(-90 30 30)" />
+      <text x="30" y="35" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">{done}</text>
     </svg>
   )
 }
@@ -133,21 +137,21 @@ export function TodayView() {
         <div class="day-card">
           <DayRing done={plan.done} total={plan.total} />
           <div class="day-text">
-            <b class="hand">{t('todayPath')}</b>
-            <span class="muted hand">{plan.total ? t(finished ? 'todayGoalDone' : 'todayProgress', { done: plan.done, total: plan.total }) : t('emptyTitle')}</span>
-            {goal ? <span class="small muted day-goal hand">{goal}</span> : null}
+            <b>{t('todayPath')}</b>
+            <span class="muted">{plan.total ? t(finished ? 'todayGoalDone' : 'todayProgress', { done: plan.done, total: plan.total }) : t('emptyTitle')}</span>
+            {goal ? <span class="small muted day-goal">{goal}</span> : null}
           </div>
-          <span class={`streak hand ${plan.streak ? 'on' : ''}`}><Icon name="flame" size={16} />{plan.streak ? t('todayStreak', { n: plan.streak }) : t('todayStreakNone')}</span>
+          <span class={`streak ${plan.streak ? 'on' : ''}`}><Icon name="flame" size={16} />{plan.streak ? t('todayStreak', { n: plan.streak }) : t('todayStreakNone')}</span>
         </div>
 
         {plan.total ? <Trail stations={plan.stations} onStart={start} /> : <Trail stations={[levelCheck]} onStart={() => void go(t('promptAssess'))} />}
 
-        <h3 class="sec hand">{t('todayScenarios')}</h3>
+        <h3 class="sec">{t('todayScenarios')}</h3>
         <div class="scn-grid">
           {SCENARIOS.map((k) => (
             <button key={k} class="scn" onClick={() => void go(t('promptScenario', { scenario: t(k) }), true)}>
-              <b class="hand">{t(k)}</b>
-              <span class="small muted hand">{t('todayRoleplay')}</span>
+              <b>{t(k)}</b>
+              <span class="small muted">{t('todayRoleplay')}</span>
             </button>
           ))}
         </div>

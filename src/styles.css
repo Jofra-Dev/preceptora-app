@@ -151,45 +151,34 @@ a { color: var(--accent); }
 .row-actions.wrap { margin-top: 10px; }
 .probe { font-size: 13px; } .probe.ok { color: var(--ok); } .probe.fail { color: var(--err); word-break: break-word; }
 
-/* ---------- hoje: trilha (caderno de rabiscos) ---------- */
-/* fontes manuscritas do proprio aparelho (nada e baixado): Windows, Apple, e no Android "casual" */
-:root { --hand: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Neue", "Comic Sans MS", casual, cursive; }
-.hand { font-family: var(--hand); }
-.day-card { margin-top: 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 2.5px solid var(--text); border-radius: 28px 22px 30px 20px / 22px 30px 20px 28px; padding: 12px 16px; }
+/* ---------- hoje: trilha ---------- */
+/* o desenho a mao fica so nas ilustracoes (nos, doodles, bau); texto, cartoes e botoes seguem o resto do app */
+.day-card { margin-top: 8px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 14px 16px; }
 .day-ring { flex: none; color: var(--text); }
-.day-text { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 1px; }
-.day-text > b { font-size: 19px; width: fit-content; position: relative; padding-bottom: 5px; }
-.day-text > b::after { content: ''; position: absolute; left: -2px; right: -6px; bottom: 0; height: 4px; background: var(--accent); border-radius: 60% 40% 55% 45% / 100% 100% 100% 100%; transform: rotate(-.8deg); }
+.day-text { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 2px; }
 .day-goal { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.streak { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--dim); border: 2px dashed var(--dim); padding: 5px 12px; border-radius: 18px 14px 20px 15px / 15px 20px 14px 18px; }
-.streak.on { color: var(--accent); border: 2px solid var(--accent); }
-.trail { position: relative; width: 360px; max-width: 100%; margin: 20px auto 0; }
+.streak { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--dim); background: var(--hover); padding: 6px 12px; border-radius: 999px; }
+.streak.on { color: var(--accent); background: var(--accent-soft); }
+.trail { position: relative; width: 360px; max-width: 100%; margin: 18px auto 0; }
 .trail-svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-.tr-bg, .tr-done { fill: none; stroke-linecap: round; stroke-width: 4.5; stroke-dasharray: 11 11; }
-.tr-bg { stroke: var(--text); opacity: .5; }
-.tr-done { stroke: var(--accent); opacity: 1; }
-.spark { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.tr-bg, .tr-done { fill: none; stroke-linecap: round; stroke-width: 5; stroke-dasharray: 0.1 13; }
+.tr-bg { stroke: var(--dim); opacity: .55; }
+.tr-done { stroke: var(--accent); }
 .st-node { position: absolute; padding: 0; border-radius: 50%; transition: transform .14s var(--ease); }
-.st-node:active { transform: scale(.93) rotate(-3deg); }
+.st-node:active { transform: scale(.93); }
 .st-node svg { display: block; }
-.st-num { position: absolute; left: -3px; top: -3px; width: 26px; height: 26px; border: 2px solid var(--text); background: var(--bg); border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--hand); color: var(--text); }
-.st-node.current .st-num { background: var(--text); color: var(--bg); }
-.st-check { position: absolute; right: -3px; top: -3px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: var(--bg); border: 2px solid var(--bg); }
-.st-label { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font-family: var(--hand); cursor: pointer; }
+.st-check { position: absolute; right: -2px; top: -2px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: var(--bg); border: 2px solid var(--bg); }
+.st-label { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; cursor: pointer; }
 .st-label.goal { cursor: default; }
-.st-name { font-size: 14.5px; font-weight: 700; line-height: 1.25; color: var(--bg); background: var(--text); padding: 3px 10px 4px; border-radius: 3px 9px 4px 10px; box-decoration-break: clone; -webkit-box-decoration-break: clone; max-width: 100%; }
-.st-label.todo .st-name { background: var(--muted); }
-.st-label.current .st-name { background: var(--accent); }
-.st-label.goal .st-name { background: transparent; color: var(--accent); padding-left: 0; font-size: 17px; }
-.st-label.goal.finished .st-name { background: var(--accent); color: var(--bg); padding-left: 10px; }
-.st-sub { font-size: 12.5px; color: var(--muted); padding-left: 3px; }
-.st-bubble { margin-top: 4px; position: relative; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); border: 2px solid var(--text); border-radius: 16px 14px 16px 6px / 14px 16px 14px 14px; padding: 3px 12px; background: var(--bg); }
-.scn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.scn { text-align: left; display: flex; flex-direction: column; gap: 2px; min-height: 68px; padding: 12px 14px; border: 2px solid var(--dim); border-radius: 20px 16px 22px 15px / 16px 22px 15px 20px; }
-.scn:nth-child(even) { border-radius: 16px 22px 15px 20px / 22px 15px 20px 16px; }
-.scn:active { background: var(--raised); transform: rotate(-.6deg); }
-.scn b { font-size: 14.5px; line-height: 1.25; }
-.sec.hand { text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--text); }
+.st-name { font-size: 14.5px; font-weight: 700; line-height: 1.25; color: var(--text); }
+.st-label.done .st-name { color: var(--muted); }
+.st-label.goal .st-name { color: var(--accent); font-size: 15.5px; }
+.st-sub { font-size: 12.5px; color: var(--muted); }
+.st-start { margin-top: 6px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 6px 16px; }
+.scn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scn { text-align: left; display: flex; flex-direction: column; gap: 2px; min-height: 68px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+.scn:active { background: var(--raised); }
+.scn b { font-size: 14px; line-height: 1.25; }
 /* ---------- lista de secoes (ajustes) ---------- */
 .top .gap { width: 44px; flex: none; }
 .menu { margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
