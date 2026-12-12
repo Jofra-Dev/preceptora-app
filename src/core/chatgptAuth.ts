@@ -7,6 +7,7 @@
 // (servidor minimo do plugin nativo Loopback); o app troca o codigo por tokens e guarda tudo no cofre do Android.
 
 import { Browser } from '@capacitor/browser'
+import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { SecureStorage } from '@aparajita/capacitor-secure-storage'
 import { signal } from '@preact/signals'
@@ -213,6 +214,63 @@ function readTokens(data: Record<string, unknown>, requireRefresh: boolean, fall
 // ---------------------------------------------------------------- entrar
 let signing: AbortController | null = null
 
+async function webRequest(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(`/__chatgpt${path}`, { ...init, credentials: 'same-origin' })
+}
+
+async function webState(): Promise<ChatGptState & { pending?: boolean; error?: string | null }> {
+  const res = await webRequest('/auth/status', { headers: { Accept: 'application/json' } })
+  if (!res.ok) throw new ChatGptAuthError('bridge_unavailable', 'Start the local Preceptora web server to use ChatGPT in a browser.')
+  return res.json()
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new ChatGptAuthError('cancelled', 'Sign-in was cancelled.'))
+    const done = () => { signal.removeEventListener('abort', abort); resolve() }
+    const abort = () => { clearTimeout(timer); signal.removeEventListener('abort', abort); reject(new ChatGptAuthError('cancelled', 'Sign-in was cancelled.')) }
+    const timer = setTimeout(done, ms)
+    signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+async function signInWeb(ctl: AbortController): Promise<ChatGptState> {
+  if (typeof window === 'undefined' || !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    throw new ChatGptAuthError('bridge_unavailable', 'Run Preceptora with its local web server to sign in with ChatGPT in a browser.')
+  }
+  // Open synchronously in the button click so browser popup blockers allow the OAuth window.
+  const popup = window.open('about:blank', 'preceptora-chatgpt-login', 'popup,width=560,height=720')
+  if (!popup) throw new ChatGptAuthError('popup_blocked', 'Allow popups for Preceptora, then try signing in again.')
+  const closePopup = () => { if (!popup.closed) popup.close() }
+  ctl.signal.addEventListener('abort', closePopup, { once: true })
+  try {
+    let started: Response
+    try {
+      started = await webRequest('/auth/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    } catch {
+      throw new ChatGptAuthError('bridge_unavailable', 'Start the local Preceptora web server to use ChatGPT in a browser.')
+    }
+    const data = await started.json().catch(() => ({})) as { authUrl?: string; error?: string }
+    if (!started.ok || !data.authUrl) throw new ChatGptAuthError(data.error ?? 'bridge_unavailable', data.error ?? 'The local ChatGPT service is unavailable.')
+    popup.location.replace(data.authUrl)
+    const deadline = Date.now() + SIGN_IN_TIMEOUT_MS
+    while (Date.now() < deadline) {
+      if (ctl.signal.aborted) throw new ChatGptAuthError('cancelled', 'Sign-in was cancelled.')
+      const state = await webState()
+      if (state.status === 'connected') {
+        chatgptState.value = { status: state.status, identity: state.identity ?? undefined }
+        return chatgptState.value
+      }
+      if (state.error) throw new ChatGptAuthError(state.error, state.error === 'access_denied' ? 'Sign-in was denied.' : `ChatGPT sign-in failed (${state.error}).`)
+      await sleep(900, ctl.signal)
+    }
+    throw new ChatGptAuthError('timeout', 'The sign-in took too long. Try again.')
+  } finally {
+    closePopup()
+    await webRequest('/auth/cancel', { method: 'POST' }).catch(() => {})
+  }
+}
+
 export function cancelSignIn(): void {
   signing?.abort()
 }
@@ -224,6 +282,7 @@ export async function signIn(): Promise<ChatGptState> {
   signing = ctl
   const handles: { remove(): Promise<void> }[] = []
   try {
+    if (!Capacitor.isNativePlatform()) return await signInWeb(ctl)
     const [reg, prev] = await Promise.all([loadRegistration(), loadConnection()])
     const state = random()
     const nonce = random()
@@ -344,16 +403,34 @@ export async function accessToken(): Promise<string> {
   return (await refreshing).accessToken
 }
 
-export const tokenSource: TokenSource = { accessToken }
+export const tokenSource: TokenSource = {
+  accessToken,
+  request: Capacitor.isNativePlatform() ? undefined : (path, init) => webRequest(`/api${path}`, init),
+}
 
 /** Le o estado salvo (usado ao abrir o app). */
 export async function loadState(): Promise<ChatGptState> {
+  if (!Capacitor.isNativePlatform()) {
+    try {
+      const state = await webState()
+      chatgptState.value = { status: state.status, identity: state.identity ?? undefined }
+      return chatgptState.value
+    } catch {
+      chatgptState.value = { status: 'disconnected' }
+      return chatgptState.value
+    }
+  }
   publish(await loadConnection())
   return chatgptState.value
 }
 
 /** Desconecta: apaga os tokens do aparelho e tenta revogar na OpenAI. Mantem o registro (client_id) para reconectar. */
 export async function disconnect(): Promise<{ revoked: boolean }> {
+  if (!Capacitor.isNativePlatform()) {
+    const result = await webRequest('/auth/logout', { method: 'POST' }).then((r) => r.json()).catch(() => ({ revoked: false })) as { revoked?: boolean }
+    chatgptState.value = { status: 'disconnected' }
+    return { revoked: !!result.revoked }
+  }
   const conn = await loadConnection()
   const reg = await loadRegistration()
   let revoked = false

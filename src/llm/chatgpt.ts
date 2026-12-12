@@ -11,6 +11,8 @@ import { LLMError } from './types.ts'
 export interface TokenSource {
   /** Token de acesso valido (renova se preciso). Lanca se a pessoa precisa entrar de novo. */
   accessToken(): Promise<string>
+  /** Encaminha chamadas pelo backend local quando o app roda no navegador. */
+  request?(path: string, init?: RequestInit): Promise<Response>
 }
 
 export class ChatGptProvider implements Provider {
@@ -37,10 +39,11 @@ export class ChatGptProvider implements Provider {
 
   /** Modelos que a conta pode usar (visibility == "list"); o `slug` e o nome para pedir ao modelo. */
   async listModels(): Promise<string[]> {
-    const headers = await this.headers({ Accept: 'application/json' }) // fora do try: erro de login nao e erro de rede
+    const headers = this.tokens.request ? undefined : await this.headers({ Accept: 'application/json' }) // erro de login fora do tratamento de rede
     let res: Response
     try {
-      res = await doFetch(this.url('/models'), { headers })
+      if (this.tokens.request) res = await this.tokens.request('/models', { headers: { Accept: 'application/json' } })
+      else res = await doFetch(this.url('/models'), { headers })
     } catch (e) {
       throw networkError(e, this.config.label)
     }
@@ -58,15 +61,18 @@ export class ChatGptProvider implements Provider {
     const model = o.model || (await this.listModels())[0]
     if (!model) throw new LLMError('No model is available on this ChatGPT account. Pick one in Settings.')
 
-    const headers = await this.headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' })
+    const headers = this.tokens.request ? undefined : await this.headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' })
     let res: Response
     try {
-      res = await doFetch(this.url('/responses'), {
+      const init: RequestInit = {
         method: 'POST',
-        headers,
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({ model, input, instructions, store: false, stream: true }),
         signal: o.signal,
-      })
+      }
+      res = this.tokens.request
+        ? await this.tokens.request('/responses', init)
+        : await doFetch(this.url('/responses'), { ...init, headers })
     } catch (e) {
       throw networkError(e, this.config.label)
     }

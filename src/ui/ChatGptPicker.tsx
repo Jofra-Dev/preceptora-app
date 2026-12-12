@@ -9,7 +9,8 @@ import { makeProvider } from '../llm/presets.ts'
 import type { ProviderConfig } from '../llm/types.ts'
 
 const ERRORS: Record<string, Key> = {
-  loopback_unavailable: 'chatgptNativeOnly', access_denied: 'chatgptDenied', sharing_not_granted: 'chatgptSharing', timeout: 'chatgptTimeout',
+  loopback_unavailable: 'chatgptNativeOnly', bridge_unavailable: 'chatgptBackendUnavailable', popup_blocked: 'chatgptPopupBlocked',
+  access_denied: 'chatgptDenied', sharing_not_granted: 'chatgptSharing', timeout: 'chatgptTimeout',
   reauth_required: 'chatgptExpired',
 }
 

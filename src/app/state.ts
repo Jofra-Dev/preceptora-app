@@ -29,6 +29,8 @@ export const practiceRequest = signal<'review' | 'dictation' | 'pronunciation' |
 /** Pedido para a aba Notas: abrir direto uma nota nova. A tela consome e zera. */
 export const notesIntent = signal<'new' | null>(null)
 export const toast = signal<{ text: string; action?: { label: string; run: () => void } } | null>(null)
+/** Uma sessao de tarefas esta em tela cheia: a barra inferior some. */
+export const immersive = signal(false)
 /** Aumenta quando algo na memoria muda: a tela de progresso se atualiza. */
 export const memoryVersion = signal(0)
 

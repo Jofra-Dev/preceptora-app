@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { historyOpen, initApp, keyReady, notesIntent, practiceRequest, quickOpen, send, showToast, tab, toast } from './app/state.ts'
+import { historyOpen, immersive, initApp, keyReady, notesIntent, practiceRequest, quickOpen, send, showToast, tab, toast } from './app/state.ts'
 import type { Tab } from './app/state.ts'
 import { blocked, neighbour, slideDirection, swipeDirection } from './app/swipe.ts'
 import type { Point } from './app/swipe.ts'
@@ -11,6 +11,7 @@ import { Icon } from './ui/icons.tsx'
 import { NotesView } from './ui/Notes.tsx'
 import { Onboarding } from './ui/Onboarding.tsx'
 import { ProgressView } from './ui/Progress.tsx'
+import { SessionHost } from './ui/Session.tsx'
 import { SettingsView } from './ui/Settings.tsx'
 import { TodayView } from './ui/Today.tsx'
 
@@ -71,15 +72,16 @@ function Nav() {
     <>
       {quickOpen.value ? <QuickActions /> : null}
       <nav class="nav" aria-label="main">
+        <div class="brand"><span class="logo" aria-hidden="true" /><b>{t('appName')}</b></div>
         <div class="dock">
           {items.map(([id, icon, label]) => (
             <button key={id} class={tab.value === id ? 'on' : ''} aria-label={label} title={label} aria-current={tab.value === id ? 'page' : undefined} onClick={() => { tab.value = id; historyOpen.value = false; quickOpen.value = false }}>
-              <Icon name={icon} size={23} />
+              <Icon name={icon} size={23} /><span class="nl">{label}</span>
             </button>
           ))}
         </div>
         <button class={`fab ${quickOpen.value ? 'open' : ''}`} aria-label={t('quickActions')} aria-expanded={quickOpen.value} onClick={() => (quickOpen.value = !quickOpen.value)}>
-          <Icon name="plus" size={24} />
+          <Icon name="plus" size={24} /><span class="nl">{t('quickActions')}</span>
         </button>
       </nav>
     </>
@@ -108,7 +110,7 @@ export function App() {
     shownTab.current = tab.value
   }
   const begin = (target: EventTarget | null, x: number, y: number) => {
-    swipeFrom.current = blocked(target as Element | null) ? null : { x, y, t: Date.now() }
+    swipeFrom.current = blocked(target as Element | null) || matchMedia('(min-width: 900px)').matches ? null : { x, y, t: Date.now() }
   }
   // `mouse`: no preview de desenvolvimento arrastar o mouse tambem seleciona texto; la o deslize vale e a selecao e limpa
   const finish = (x: number, y: number, mouse = false) => {
@@ -156,7 +158,8 @@ export function App() {
       <main {...swipeProps}>
         <div key={tab.value} class={`tabview ${slide.current}`}><Screen /></div>
       </main>
-      <Nav />
+      {immersive.value ? null : <Nav />}
+      <SessionHost />
       <Toast />
     </div>
   )

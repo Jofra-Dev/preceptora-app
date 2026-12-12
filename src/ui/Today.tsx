@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { keyReady, memoryVersion, newChat, practiceRequest, send, tab } from '../app/state.ts'
+import { keyReady, memoryVersion, newChat, practiceRequest, send, showToast, tab } from '../app/state.ts'
 import { t } from '../core/i18n.ts'
 import type { Key } from '../core/i18n.ts'
 import { planDay } from '../learning/path.ts'
@@ -29,6 +29,7 @@ const practiceTitle = (k: QuickKind) => t(k === 'review' ? 'qaReview' : k === 'd
 /** Sem IA conectada o caminho e o mesmo do chat: levar aos ajustes. `fresh` abre uma conversa nova (simulacoes sao por conversa). */
 async function go(prompt: string, fresh = false): Promise<void> {
   if (!keyReady.value) {
+    showToast(t('needsAi'))
     tab.value = 'settings'
     return
   }

@@ -170,7 +170,7 @@ const tools: Tool[] = [
     spec: {
       name: 'learn_quiz',
       description:
-        'Creates an interactive multiple-choice mini quiz in the chat. The user answers by tapping; grading is automatic, saved in the topic\'s ' +
+        'Creates a multiple-choice task session. The chat shows a card with a Start button; the learner opens it full-screen and answers one question at a time with instant feedback; grading is automatic, saved in the topic\'s ' +
         "spaced repetition and the result comes back to you as a message. purpose='assessment' marks this session's initial assessment. " +
         "Do not repeat the questions or answers in your text.",
       parameters: obj({
@@ -187,14 +187,14 @@ const tools: Tool[] = [
     },
     async run(c, a) {
       const ex = await L.createMcq(c.chatId, text(a.topic), a.skill ?? 'grammar', text(a.title), (a.questions as unknown[]) ?? [], text(a.purpose, 'practice'), true, a.mode)
-      return { text: `Quiz created (${ex.items.length} questions, id ${ex.id}). It appears in the chat; wait for the user to answer. Say just one short sentence of introduction.`, meta: { artifact: { type: 'learn', id: ex.id } } }
+      return { text: `Quiz created (${ex.items.length} questions, id ${ex.id}). A session card with a Start button appears in the chat; wait for the user to finish it. Say just one short sentence of introduction.`, meta: { artifact: { type: 'learn', id: ex.id } } }
     },
   },
   {
     spec: {
       name: 'learn_written',
       description:
-        'Creates a written exercise in the chat (translate, write, explain or fix a sentence). The answers come back to you as a message: grade them ' +
+        'Creates a written task session (translate, write, explain or fix a sentence), opened from a card in the chat and answered one item at a time. The answers come back to you as a message: grade them ' +
         'taking the INTENDED MEANING into account (right meaning with small mistakes earns partial credit), explain the errors and record with learn_record.',
       parameters: obj({
         topic: str, skill, title: str,
@@ -206,14 +206,14 @@ const tools: Tool[] = [
     },
     async run(c, a) {
       const ex = await L.createWritten(c.chatId, text(a.topic), a.skill ?? 'writing', text(a.title), (a.items as unknown[]) ?? [])
-      return { text: `Written exercise created (${ex.items.length} items, id ${ex.id}). Wait for the answers.`, meta: { artifact: { type: 'learn', id: ex.id } } }
+      return { text: `Written exercise created (${ex.items.length} items, id ${ex.id}). A session card appears in the chat; wait for the answers.`, meta: { artifact: { type: 'learn', id: ex.id } } }
     },
   },
   {
     spec: {
       name: 'learn_dictation',
       description:
-        'Creates a dictation: each sentence is spoken aloud and the user types what they heard. Word-by-word grading is automatic and saved in the ' +
+        'Creates a dictation task session: each sentence is spoken aloud and the user types what they heard. Word-by-word grading is automatic and saved in the ' +
         'review schedule. The sentences are hidden: do NOT write them in the chat.',
       parameters: obj({ topic: str, title: str, sentences: list }, ['topic', 'sentences']),
     },
@@ -226,7 +226,7 @@ const tools: Tool[] = [
     spec: {
       name: 'learn_pronunciation',
       description:
-        'Creates a pronunciation exercise: the user hears each phrase, records their own voice and the app shows recognised, missing and unclear words. ' +
+        'Creates a pronunciation task session: the user hears each phrase, records their own voice and the app shows recognised, missing and unclear words. ' +
         'The result comes back to you: give specific pronunciation tips (sounds, stress, linking) and record it.',
       parameters: obj({ topic: str, title: str, phrases: list }, ['topic', 'phrases']),
     },

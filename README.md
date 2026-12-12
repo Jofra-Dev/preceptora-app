@@ -2,11 +2,11 @@
 
 <p align="center"><img src="assets/icon-only.png" width="120" alt="Preceptora logo"></p>
 
-A free, open-source **language tutor** for your phone. It talks with you, remembers what you know and what is hard for you, and brings things back for review **at the right time**: a topic you still struggle with is never pushed away.
+A free, open-source **language tutor** for your phone and browser. It talks with you, remembers what you know and what is hard for you, and brings things back for review **at the right time**: a topic you still struggle with is never pushed away.
 
 Its built-in path is **English for people who work in tech** (stand-ups, code review, pull requests, incidents, interviews). It follows a daily trail built from your own memory instead of a fixed course, keeps a linked "second brain" of notes, and adapts to how *you* study.
 
-You bring your own AI key. The app has **no servers, no accounts, no ads and no tracking**: your chats and progress never leave your phone, except for the messages sent to the AI provider *you* choose.
+You bring your own AI key. The app has **no remote app server, no accounts, no ads and no tracking**: your chats and progress stay on your device, except for messages sent to the AI provider *you* choose. The browser preview starts a local backend for ChatGPT OAuth and model requests; it does not send credentials through a Preceptora-hosted server.
 
 ## Download
 
@@ -70,20 +70,20 @@ This is a rough guide, not proof: the previous kind of practice is not the only 
 |---|---|---|
 | OpenRouter | **Sign in with OpenRouter** (OAuth PKCE, no server) or paste a key. Reaches Claude, GPT, Gemini and many more, pay per use. | Implemented |
 | OpenAI, Anthropic, Gemini, Groq, DeepSeek, own server | Paste an API key | Implemented |
-| ChatGPT plan ("Sign in with ChatGPT") | OpenAI's official open-source plan-usage flow (OAuth + PKCE, uses your Plus/Pro allowance, no API key). A tiny native listener on `127.0.0.1` receives the redirect. | Implemented (Android app only). Needs a real-account test. |
+| ChatGPT plan ("Sign in with ChatGPT") | OpenAI's official open-source plan-usage flow (OAuth + PKCE, uses your Plus/Pro allowance, no API key). Android stores credentials in the device vault; browser preview uses a local backend that receives the OAuth redirect and proxies model requests without exposing tokens to JavaScript. | Implemented for Android and local browser preview. |
 | Claude Free/Pro/Max login | **Not supported on purpose.** Anthropic's terms allow those tokens only in Claude Code and claude.ai; use an API key (directly or through OpenRouter). | Won't do |
 
 ## Run it
 
 ```bash
 npm install
-npm run dev            # http://localhost:5173 (browser preview)
+npm run dev            # http://127.0.0.1:5173 (browser preview + local ChatGPT backend)
 node scripts/mock-llm.mjs   # optional: a fake AI on :8787 so you can try everything without a key
 npm test               # tests (scheduler, simulation, study methods): spaced repetition, grading, providers, agent loop, backup privacy
 npm run typecheck
 ```
 
-In the preview, choose provider **Other (OpenAI-compatible)**, address `http://127.0.0.1:8787/v1`, no key.
+In the preview, choose provider **Other (OpenAI-compatible)**, address `http://127.0.0.1:8787/v1`, no key. The development command also starts the local ChatGPT backend; its OAuth credentials stay in server memory and the issued app registration is stored under `~/.preceptora`.
 
 To design with everything populated, open `http://localhost:5173/?demo`: it skips onboarding and loads example data (topics, linked notes, a chat with exercise cards, a streak). **Settings, Debug** reloads or removes it. This exists only in the development preview and is not part of the installed app.
 

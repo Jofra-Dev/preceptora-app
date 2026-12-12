@@ -7,6 +7,7 @@ const opened: string[] = []
 let fire: (params: Record<string, string>) => void = () => {}
 let loopbackFails = false
 const stops: number[] = []
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }))
 vi.mock('@aparajita/capacitor-secure-storage', () => ({
   SecureStorage: {
     get: async (k: string) => vault.get(k) ?? null,

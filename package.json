@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "preview": "node scripts/preview.mjs",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
     "evals": "node scripts/run-evals.mjs"
