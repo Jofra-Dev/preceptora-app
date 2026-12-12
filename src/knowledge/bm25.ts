@@ -26,6 +26,12 @@ export function tokens(text: string): string[] {
     .map(stem)
 }
 
+/**
+ * Fracao minima dos termos da pergunta que o trecho precisa conter. Escolhida por varredura (E09/E09h): sem corte, 37% das perguntas fora do
+ * dominio devolvem um guia sem relacao; com 0,40 a recuperacao de parafrase cai demais. 0,30 devolve nada fora do dominio e mantem a maior parte da parafrase.
+ */
+export const MIN_COVERAGE = 0.3
+
 export interface Doc {
   id: string
   text: string
@@ -59,22 +65,28 @@ export class Bm25 {
     return this.docs.length
   }
 
-  /** Os `k` melhores documentos para a consulta, com nota maior que zero. */
-  search(query: string, k = 10): { id: string; score: number }[] {
+  /**
+   * Os `k` melhores documentos para a consulta, com nota maior que zero e que casem com pelo menos `minCoverage` dos termos da pergunta
+   * (no minimo 1). Sem isso, um unico termo fraco em comum ("values", "news") devolvia um guia sem relacao, que a tutora citaria como fonte.
+   */
+  search(query: string, k = 10, minCoverage = MIN_COVERAGE): { id: string; score: number }[] {
     const q = [...new Set(tokens(query))]
     if (!q.length || !this.docs.length) return []
     const n = this.docs.length
+    const need = Math.max(1, Math.ceil(q.length * minCoverage))
     const out: { id: string; score: number }[] = []
     for (let i = 0; i < n; i++) {
       let score = 0
+      let matched = 0
       for (const w of q) {
         const f = this.tf[i].get(w)
         if (!f) continue
+        matched++
         const df = this.df.get(w) ?? 0
         const idf = Math.log(1 + (n - df + 0.5) / (df + 0.5))
         score += (idf * f * (this.k1 + 1)) / (f + this.k1 * (1 - this.b + (this.b * this.len[i]) / (this.avg || 1)))
       }
-      if (score > 0) out.push({ id: this.docs[i].id, score })
+      if (score > 0 && matched >= need) out.push({ id: this.docs[i].id, score })
     }
     return out.sort((a, b2) => b2.score - a.score).slice(0, k)
   }

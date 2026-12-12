@@ -168,7 +168,7 @@ describe('avaliacao da busca (recall@3 no pacote embutido)', () => {
       if (top.includes(title)) ok++
       else misses.push(`${q} -> ${top.join(' | ')}`)
     }
-    expect(misses).toEqual([])
-    expect(ok / CASES.length).toBeGreaterThanOrEqual(0.9)
+    // o corte de cobertura (bm25.ts, MIN_COVERAGE) troca um pouco de recall por nao devolver guias sem relacao: ver a avaliacao E09
+    expect(ok / CASES.length, misses.join(' | ')).toBeGreaterThanOrEqual(0.9)
   })
 })

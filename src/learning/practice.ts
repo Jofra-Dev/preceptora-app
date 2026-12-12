@@ -45,18 +45,22 @@ export function markMode(t: Topic, mode: Mode, score: number, today: string = lo
   t.modes = modes
 }
 
+/** Quantos acertos seguidos para subir um nivel. Com "n para cima, 1 para baixo" a escada converge para o acerto p em que p^n = 0,5: n = 4 da ~84%. */
+export const STEPS_UP = 4
+
 /**
- * Dificuldade (1 a 5) da proxima demanda no assunto, mirando ~85% de acerto por evento de recuperacao.
- * `outcomes` = notas recentes neste assunto (a mais antiga primeiro).
+ * Dificuldade (1 a 5) da proxima demanda, mirando ~85% de acerto: escada "4 para cima, 1 para baixo" (Levitt, 1971).
+ * Um erro (nota < BAND_LOW) desce um nivel na hora; quatro acertos seguidos (nota >= BAND_LOW) sobem um. Conta os acertos desde o ultimo
+ * erro, entao nao precisa guardar estado: o 5o acerto seguido nao sobe de novo, so o 8o. `outcomes` = notas deste assunto, a mais antiga primeiro.
  */
 export function nextDifficulty(current: number, outcomes: number[]): number {
-  const last = outcomes.slice(-4)
-  if (!last.length) return Math.min(MAX_DIFFICULTY, Math.max(MIN_DIFFICULTY, current))
-  const rate = last.reduce((s, x) => s + (x >= 0.7 ? 1 : 0), 0) / last.length
-  const clean = last[last.length - 1] >= BAND_HIGH
   let d = current
-  if (outcomes[outcomes.length - 1] < BAND_LOW || rate < 0.5) d -= 1 // errou: desce
-  else if (clean && rate >= 0.75 && last.length >= 2) d += 1 // acertos limpos seguidos: sobe
+  if (outcomes.length) {
+    let streak = 0
+    for (let i = outcomes.length - 1; i >= 0 && outcomes[i] >= BAND_LOW; i--) streak++
+    if (outcomes[outcomes.length - 1] < BAND_LOW) d -= 1
+    else if (streak % STEPS_UP === 0) d += 1
+  }
   return Math.min(MAX_DIFFICULTY, Math.max(MIN_DIFFICULTY, d))
 }
 
@@ -89,8 +93,7 @@ export function pickTargets(topics: Topic[], n = 4, today: string = localDate(),
   while (out.length < n && pool.length) {
     const i = pool.findIndex((x) => x.t.id !== last)
     const [pick] = pool.splice(i < 0 ? 0 : i, 1)
-    const outcomes = pick.t.srs.history.map((h) => h.score)
-    out.push({ topic: pick.t, mode: nextMode(pick.t, today), difficulty: nextDifficulty(pick.t.difficultyLevel ?? 2, outcomes), why: pick.why })
+    out.push({ topic: pick.t, mode: nextMode(pick.t, today), difficulty: pick.t.difficultyLevel ?? 2, why: pick.why })
     last = pick.t.id
   }
   return out

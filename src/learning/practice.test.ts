@@ -152,13 +152,25 @@ describe('planejador de pratica', () => {
     expect(t2.modes?.composition).toBeUndefined()
   })
 
-  it('dificuldade mira ~85%: sobe com acertos limpos, desce com erro, respeita os limites', () => {
+  it('dificuldade: escada 4 para cima, 1 para baixo (converge para ~84%), com limites', () => {
     expect(nextDifficulty(2, [])).toBe(2)
-    expect(nextDifficulty(2, [0.95, 0.97])).toBe(3)
-    expect(nextDifficulty(3, [0.95, 0.8])).toBe(3) // acerto com esforco: segura
-    expect(nextDifficulty(3, [0.95, 0.4])).toBe(2)
+    expect(nextDifficulty(2, [0.95, 0.97])).toBe(2) // 2 acertos nao bastam
+    expect(nextDifficulty(2, [0.95, 0.97, 0.9, 0.99])).toBe(3) // 4 seguidos sobem
+    expect(nextDifficulty(3, [0.8, 0.8, 0.8, 0.8])).toBe(4) // acerto com esforco tambem conta
+    expect(nextDifficulty(3, [0.9, 0.9, 0.9, 0.9, 0.9])).toBe(3) // o 5o seguido nao sobe de novo...
+    expect(nextDifficulty(3, Array(8).fill(0.9))).toBe(4) // ...so o 8o
+    expect(nextDifficulty(3, [0.95, 0.4])).toBe(2) // um erro desce na hora
+    expect(nextDifficulty(3, [0.9, 0.9, 0.9, 0.4, 0.9, 0.9])).toBe(3) // o erro zera a contagem
     expect(nextDifficulty(1, [0.2, 0.2])).toBe(1)
-    expect(nextDifficulty(5, [1, 1, 1])).toBe(5)
+    expect(nextDifficulty(5, [1, 1, 1, 1])).toBe(5)
+  })
+
+  it('o plano mostra a dificuldade guardada no assunto (a nota ja foi aplicada: nao da passo duplo)', () => {
+    const today = localDate()
+    const t = topic('Seguido', 60, today)
+    t.difficultyLevel = 3
+    t.srs.history = Array.from({ length: 4 }, (_, i) => ({ at: i, score: 0.95, kind: 'mcq' })) // 4 acertos: um passo ja foi dado ao guardar o nivel
+    expect(pickTargets([t], 1, today)[0].difficulty).toBe(3)
   })
 
   it('alvos: mais fracos primeiro e nunca o mesmo assunto em seguida', () => {
