@@ -9,6 +9,8 @@ import type { Skill } from '../learning/types.ts'
 import { Doodle, RoughDefs, blobPath } from './doodles.tsx'
 import type { DoodleName } from './doodles.tsx'
 import { Icon } from './icons.tsx'
+import { LessonView } from './Lesson.tsx'
+import { WorkshopView } from './Workshop.tsx'
 import { CURRENT_R, NODE_R, W, curve, labelBox, landmarkAt, nodeX, nodeY, trailHeight } from './trailGeometry.ts'
 
 // o desenho de cada estacao vem da habilidade que ela treina
@@ -119,14 +121,17 @@ function DayRing({ done, total }: { done: number; total: number }) {
 
 export function TodayView() {
   const [state, setState] = useState<{ plan: DayPlan; goal: string } | null>(null)
+  const [view, setView] = useState<{ kind: 'lesson'; station: Station } | { kind: 'workshop' } | null>(null)
   useEffect(() => {
     void overview().then((ov) => setState({ plan: planDay(ov.topics, ov.today), goal: ov.profile.goal }))
   }, [memoryVersion.value])
+  if (view?.kind === 'lesson') return <LessonView station={view.station} onClose={() => setView(null)} />
+  if (view?.kind === 'workshop') return <WorkshopView onClose={() => setView(null)} />
   if (!state) return <section class="screen" />
   const { plan, goal } = state
   const finished = plan.total > 0 && plan.stations.every((s) => s.state === 'done')
 
-  const start = (s: Station) => void go(t('promptStation', { topic: s.name }))
+  const start = (s: Station) => setView({ kind: 'lesson', station: s })
   const levelCheck: Station = { id: 'level-check', name: t('todayLevelCheck'), skill: 'grammar', mode: 'recall', difficulty: 2, why: 'assessment', state: 'current' }
 
   return (
@@ -145,6 +150,12 @@ export function TodayView() {
         </div>
 
         {plan.total ? <Trail stations={plan.stations} onStart={start} /> : <Trail stations={[levelCheck]} onStart={() => void go(t('promptAssess'))} />}
+
+        <button class="wk" onClick={() => setView({ kind: 'workshop' })}>
+          <Icon name="note" size={22} />
+          <span><b>{t('workshopCardTitle')}</b><span class="small muted">{t('workshopCardSub')}</span></span>
+          <Icon name="chev" size={18} />
+        </button>
 
         <h3 class="sec">{t('todayScenarios')}</h3>
         <div class="scn-grid">

@@ -179,6 +179,23 @@ a { color: var(--accent); }
 .scn { text-align: left; display: flex; flex-direction: column; gap: 2px; min-height: 68px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
 .scn:active { background: var(--raised); }
 .scn b { font-size: 14px; line-height: 1.25; }
+/* ---------- licao da trilha e oficina ---------- */
+.lesson-bar { flex: none; height: 4px; background: var(--raised2); border-radius: 2px; margin: 0 18px 4px; }
+.lesson-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .3s var(--ease); }
+.lesson-step { margin: 10px 0 10px; }
+.lesson-next { margin-top: 14px; }
+.lesson-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 34px 6px 10px; }
+.lesson-done p { margin: 0; }
+.lesson-done .primary { margin-top: 14px; }
+.wk { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; margin-top: 18px; padding: 14px 16px; background: var(--card); border: 1px solid var(--accent-line); border-radius: 20px; }
+.wk > span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.wk > .ico:first-child { color: var(--accent); }
+.wk > .ico:last-child { color: var(--dim); transform: rotate(-90deg); }
+.wk:active { background: var(--raised); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick button { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-weight: 600; font-size: 13.5px; }
+.pick button.on { color: var(--text); border-color: var(--accent-line); background: var(--accent-soft); }
+
 /* ---------- lista de secoes (ajustes) ---------- */
 .top .gap { width: 44px; flex: none; }
 .menu { margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }

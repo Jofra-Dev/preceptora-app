@@ -30,11 +30,14 @@ function Head({ kind, title, ex, children }: { kind: string; title: string; ex?:
   )
 }
 
-/** Grava a resposta, avisa a memoria e manda o resumo (oculto) para a professora corrigir/comentar. */
-async function submit(ex: Exercise, answers: unknown[], confidence?: (number | null)[]): Promise<Exercise> {
+/**
+ * Grava a resposta, avisa a memoria e manda o resumo (oculto) para a professora corrigir/comentar.
+ * `standalone` (cartao da trilha, fora do chat): so grava na memoria, sem acionar o modelo.
+ */
+async function submit(ex: Exercise, answers: unknown[], confidence?: (number | null)[], standalone = false): Promise<Exercise> {
   const done = await L.answer(ex.id, { answers, confidence })
   memoryVersion.value++
-  void send(L.summaryText(done), { hidden: true, chatId: done.chatId })
+  if (!standalone) void send(L.summaryText(done), { hidden: true, chatId: done.chatId })
   return done
 }
 
@@ -44,20 +47,21 @@ export function LearnCard({ art }: { art: Record<string, unknown> }) {
   return <ExerciseCard id={String(art.id ?? '')} />
 }
 
-function ExerciseCard({ id }: { id: string }) {
+/** `standalone`: cartao fora do chat (licao da trilha); `onDone` avisa quando a resposta foi gravada. */
+export function ExerciseCard({ id, standalone = false, onDone }: { id: string; standalone?: boolean; onDone?: (ex: Exercise) => void }) {
   const [ex, setEx] = useState<Exercise | null | undefined>(undefined)
   useEffect(() => {
     L.getExercise(id).then(setEx, () => setEx(null))
   }, [id])
   if (ex === undefined) return <div class="lx"><div class="lx-load">{t('loadingExercise')}</div></div>
   if (ex === null) return <div class="lx"><div class="lx-load">{t('exerciseMissing')}</div></div>
-  const props = { ex, update: setEx }
+  const props = { ex, standalone, update: (e: Exercise) => { setEx(e); onDone?.(e) } }
   return ex.kind === 'mcq' ? <McqCard {...props} ex={ex} /> : ex.kind === 'written' ? <WrittenCard {...props} ex={ex} />
     : ex.kind === 'dictation' ? <DictationCard {...props} ex={ex} /> : <PronunciationCard {...props} ex={ex} />
 }
 
 // ---------------------------------------------------------------- prova
-function McqCard({ ex, update }: { ex: McqExercise; update: (e: Exercise) => void }) {
+function McqCard({ ex, update, standalone }: { ex: McqExercise; update: (e: Exercise) => void; standalone?: boolean }) {
   const answered = !!ex.result
   const [picks, setPicks] = useState<(number | null)[]>(() => ex.items.map(() => null))
   const [sure, setSure] = useState<(number | null)[]>(() => ex.items.map(() => null)) // certeza declarada (opcional): 33 chute, 66 acho que sim, 95 certeza
@@ -67,7 +71,7 @@ function McqCard({ ex, update }: { ex: McqExercise; update: (e: Exercise) => voi
   const go = async () => {
     setBusy(true)
     try {
-      update(await submit(ex, picks, sure))
+      update(await submit(ex, picks, sure, standalone))
     } catch (e) {
       setBusy(false)
       showToast((e as Error).message)
@@ -120,14 +124,14 @@ function McqCard({ ex, update }: { ex: McqExercise; update: (e: Exercise) => voi
 }
 
 // ---------------------------------------------------------------- escrita
-function WrittenCard({ ex, update }: { ex: WrittenExercise; update: (e: Exercise) => void }) {
+function WrittenCard({ ex, update, standalone }: { ex: WrittenExercise; update: (e: Exercise) => void; standalone?: boolean }) {
   const answered = !!ex.result
   const [text, setText] = useState<string[]>(() => ex.result?.answers ?? ex.items.map(() => ''))
   const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
     try {
-      update(await submit(ex, text))
+      update(await submit(ex, text, undefined, standalone))
     } catch (e) {
       setBusy(false)
       showToast((e as Error).message)
@@ -191,7 +195,7 @@ const Legend = ({ items }: { items: [string, string][] }) => (
   <div class="lx-legend">{items.map(([c, label]) => <span key={c} class={`w ${c}`}>{label}</span>)}</div>
 )
 
-function DictationCard({ ex, update }: { ex: DictationExercise; update: (e: Exercise) => void }) {
+function DictationCard({ ex, update, standalone }: { ex: DictationExercise; update: (e: Exercise) => void; standalone?: boolean }) {
   const answered = !!ex.result
   const res = (ex.result?.items ?? []) as { given: string; score: number; ops: AlignOp[] }[]
   const [text, setText] = useState<string[]>(() => ex.items.map((_, i) => res[i]?.given ?? ''))
@@ -201,7 +205,7 @@ function DictationCard({ ex, update }: { ex: DictationExercise; update: (e: Exer
     setBusy(true)
     stopSpeaking()
     try {
-      update(await submit(ex, text))
+      update(await submit(ex, text, undefined, standalone))
     } catch (e) {
       setBusy(false)
       showToast((e as Error).message)
@@ -236,7 +240,7 @@ function DictationCard({ ex, update }: { ex: DictationExercise; update: (e: Exer
 }
 
 // ---------------------------------------------------------------- pronuncia
-function PronunciationCard({ ex: initial, update }: { ex: PronunciationExercise; update: (e: Exercise) => void }) {
+function PronunciationCard({ ex: initial, update, standalone }: { ex: PronunciationExercise; update: (e: Exercise) => void; standalone?: boolean }) {
   const [ex, setEx] = useState(initial)
   const answered = !!ex.result
   const [rec, setRec] = useState<number | null>(null) // indice da frase em gravacao
@@ -269,7 +273,7 @@ function PronunciationCard({ ex: initial, update }: { ex: PronunciationExercise;
   }
   const sendResult = async () => {
     try {
-      const done = await submit(ex, [])
+      const done = await submit(ex, [], undefined, standalone)
       setEx(done as PronunciationExercise)
       update(done)
     } catch (e) {
